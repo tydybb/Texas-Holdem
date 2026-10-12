@@ -33,7 +33,8 @@ function tournamentExperience(matches,name) {
     if(match.id){if(seen.has(match.id))continue;seen.add(match.id);}
     const rank=match.players.find(p=>p.name===name)?.rank;
     if(!Number.isInteger(rank)||rank<1||rank>match.players.length)continue;
-    xp += (rank===1?50:rank===2?25:rank===3?10:5)*(match.players.length===2?.5:1);
+    const count = match.players.length;
+    xp += count >= 5 ? (rank === 1 ? 50 : rank === 2 ? 25 : 0) : (rank === 1 ? count * 10 : 0);
   }
   return xp;
 }
@@ -62,12 +63,12 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
   if (fs.existsSync(file)) {
     state = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (state.version !== 1 || !Number.isInteger(state.tier) || state.tier < 0 || state.tier > 100 || !state.days || !Array.isArray(state.foods) || state.foods.length > names.length || names.some(n => !Number.isSafeInteger(state.meals?.[n]) || state.meals[n] < 0)) throw new Error('鱼缸存档无效，请恢复有效备份');
-    if (state.foods.some(f => !names.includes(f.fish) || !Number.isFinite(f.x) || !Number.isFinite(f.y) || f.x < 0.12 || f.x > 0.88 || f.y < 0.12 || f.y > 0.88) || new Set(state.foods.map(f => f.fish)).size !== state.foods.length) throw new Error('鱼食存档无效');
+    if (state.foods.some(f => !names.includes(f.fish) || !Number.isFinite(f.x) || !Number.isFinite(f.y) || f.x < 0.12 || f.x > 0.88 || f.y < 0.12 || f.y > 0.88 || (f.z !== undefined && (!Number.isFinite(f.z) || f.z < 0 || f.z > 1))) || new Set(state.foods.map(f => f.fish)).size !== state.foods.length) throw new Error('鱼食存档无效');
     for (const day of Object.values(state.days)) for (const ids of Object.values(day)) if (!Array.isArray(ids) || ids.length > DAILY_LIMIT || ids.some(id => typeof id !== 'string')) throw new Error('投喂存档无效');
   }
   const legacyWithoutPeak = fs.existsSync(file) && !state.growthPeaks;
   const needsExperienceMigration = state.experience?.version !== 2;
-  if(needsExperienceMigration && fs.existsSync(file)) {
+  if((needsExperienceMigration || state.experience?.tournamentRule !== 2) && fs.existsSync(file)) {
     const original=fs.readFileSync(file), backup=path.join(dataDir,`aquarium-before-experience-${crypto.createHash('sha256').update(original).digest('hex').slice(0,16)}.json`);
     try{fs.writeFileSync(backup,original,{flag:'wx'});}catch(error){if(error.code!=='EEXIST')throw error;if(!fs.readFileSync(backup).equals(original))throw new Error('鱼缸备份冲突，停止迁移');}
   }
@@ -92,7 +93,7 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
     const today=dayKey(new Date(now()));
     if(today>state.injuryDay)commit(next=>{next.injuryDay=today;for(const name of names)next.injuries[name]=0;});
   }
-  const fish = names.map((name, i) => ({ name, x: 0.2 + (i % 3) * 0.28, y: 0.28 + Math.floor(i / 3) * 0.42, angle: i * 1.2, eatenAt: 0, color: COLORS[i % COLORS.length] }));
+  const fish = names.map((name, i) => ({ name, x: 0.2 + (i % 3) * 0.28, y: 0.28 + Math.floor(i / 3) * 0.42, z: .25 + i * .12, angle: i * 1.2, eatenAt: 0, color: COLORS[i % COLORS.length] }));
   let last = now(), lastStats = -Infinity, metrics = [], failure = null, lastStatsDay = null, lastPendingDay = undefined, migrated = !needsExperienceMigration;
   function refresh() {
     const today=dayKey(new Date(now()));
@@ -116,20 +117,25 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
     refresh();
     const experience = structuredClone(state.experience);
     const today=dayKey(new Date(now())),pending=pendingDay();
+    if (experience.tournamentRule !== 2) {
+      // Preserve already awarded XP, while each new match earns the new reward in full.
+      experience.tournamentCarry = Object.fromEntries(metrics.map(m => [m.name, Math.max(0, experience.tournamentXp[m.name] - m.tournamentExperience)]));
+      experience.tournamentRule = 2;
+    }
     for(const m of metrics){
       for(const [date,net] of Object.entries(m.dailyNets)){
         if(date>=today||date===pending||Object.hasOwn(experience.dailyNets[m.name],date))continue;
         if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isSafeInteger(net))throw new Error('每日经验成绩无效');
         experience.dailyNets[m.name][date]=net;
       }
-      experience.tournamentXp[m.name] = Math.max(experience.tournamentXp[m.name],m.tournamentExperience);
+      experience.tournamentXp[m.name] = Math.max(experience.tournamentXp[m.name],(experience.tournamentCarry[m.name] || 0) + m.tournamentExperience);
     }
     const peaks=Object.fromEntries(metrics.map(m=>{
       const oldSize = legacyWithoutPeak && !migrated ? 74+22*Math.sqrt(Math.max(0,m.net)/1000)+10*Math.sqrt(m.points)+.08*Math.log1p(state.meals[m.name]) : state.growthPeaks[m.name];
       return [m.name,Math.max(oldSize,growth(dailyNetTotal(experience,m.name),experience.tournamentXp[m.name],state.meals[m.name]))];
     }));
     const tier = tankTier(Object.values(peaks), state.tier);
-    if (!migrated || tier > state.tier || names.some(n=>peaks[n]>state.growthPeaks[n]||Object.keys(experience.dailyNets[n]).length!==Object.keys(state.experience.dailyNets[n]).length||experience.tournamentXp[n]!==state.experience.tournamentXp[n]) || !fs.existsSync(file)) {
+    if (!migrated || state.experience.tournamentRule !== 2 || tier > state.tier || names.some(n=>peaks[n]>state.growthPeaks[n]||Object.keys(experience.dailyNets[n]).length!==Object.keys(state.experience.dailyNets[n]).length||experience.tournamentXp[n]!==state.experience.tournamentXp[n]) || !fs.existsSync(file)) {
       commit(next => { next.tier = tier; next.growthPeaks=peaks; next.experience=experience; }); migrated=true;
     }
   }
@@ -147,18 +153,50 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
     try {
       recoverDaily();
       upgrade();
-      const lengths=sizes(), previous=fish.map(f=>({x:f.x,y:f.y}));
+      const lengths=sizes(), previous=fish.map(f=>({x:f.x,y:f.y,z:f.z}));
       for (let i = 0; i < fish.length; i++) {
         const f = fish[i], food = state.foods.find(p => p.fish === f.name);
         let control=controls.get(f.name);
         if(control&&time-control.updatedAt>15000){controls.delete(f.name);control=null;}
         const target = food ? foodPosition(food, time) : null;
-        const tx = control?.x ?? target?.x ?? (0.5 + Math.sin(time / 8500 + i * 2.1) * 0.34);
-        const ty = control?.y ?? target?.y ?? (0.5 + Math.sin(time / 12000 + i * 2.6) * 0.32);
+        let chase = control?.target ? fish.find(other => other.name === control.target) : null;
+        if (chase && time - (f.bumpAt || 0) < 700) chase = null;
+        const targetZ = chase ? chase.z : control ? control.z : food ? (food.z ?? .5) : .5 + Math.sin(time / 21000 + i * 1.7) * .32;
+        f.z += Math.sign(targetZ - f.z) * Math.min(Math.abs(targetZ - f.z), dt * (chase ? .48 : control ? .2 : food ? .18 : .035));
+        if (control && chase) control.z = f.z;
+        const tx = chase?.x ?? control?.x ?? target?.x ?? (0.5 + Math.sin(time / 8500 + i * 2.1) * 0.34);
+        const ty = chase?.y ?? control?.y ?? target?.y ?? (0.5 + Math.sin(time / 12000 + i * 2.6) * 0.32);
         const dx = tx - f.x, dy = ty - f.y, distance = Math.hypot(dx, dy);
         const step = time<(f.stunnedUntil||0)?0:Math.min(distance, dt * (control ? .34 : food ? 0.3 : 0.07));
-        if (distance > 0.002) { f.angle = Math.atan2(dy, dx); f.x += dx / distance * step; f.y += dy / distance * step; }
-        if (food && target.age >= 700 && distance < 0.025) {
+        let vx = distance > .002 ? dx / distance : 0, vy = distance > .002 ? dy / distance : 0;
+        if (!control) {
+          // Steer from the same pre-tick snapshot so array order cannot favor a fish.
+          for (let j = 0; j < fish.length; j++) {
+            if (j === i) continue;
+            const yieldTo = collisionPush(lengths[i], lengths[j]);
+            if (!yieldTo[0]) continue;
+            if (food && yieldTo[1] && !state.foods.some(p => p.fish === fish[j].name)) continue;
+            const ox = previous[i].x - previous[j].x, oy = previous[i].y - previous[j].y;
+            const depthGap = (previous[i].z - previous[j].z) * .5;
+            const separation = Math.hypot(ox, oy, depthGap);
+            const clearance = (lengths[i] + lengths[j]) * .5 / (500 * 1.5 ** state.tier);
+            const warning = Math.max(.06, clearance * 1.6);
+            if (separation >= warning) continue;
+            const ux = separation > .001 ? ox / separation : (i < j ? -1 : 1), uy = separation > .001 ? oy / separation : 0;
+            const strength = (1 - separation / warning) * (yieldTo[1] ? 2.4 : 4);
+            // A tangential component lets head-on fish pass instead of stopping nose to nose.
+            vx += (ux - uy * .65) * strength; vy += (uy + ux * .65) * strength;
+          }
+        }
+        const velocity = Math.hypot(vx, vy);
+        if (velocity > .001 && step > 0) {
+          const wanted = Math.atan2(vy, vx), delta = Math.atan2(Math.sin(wanted-f.angle), Math.cos(wanted-f.angle));
+          // A single rate-limited heading owns motion; steering no longer snaps against the route.
+          f.angle += Math.sign(delta) * Math.min(Math.abs(delta), dt * (control ? 7 : food ? 3 : 1.25));
+          const advance = step * (control ? 1 : Math.max(.12, Math.cos(delta)));
+          f.x = clamp(f.x + Math.cos(f.angle) * advance); f.y = clamp(f.y + Math.sin(f.angle) * advance);
+        }
+        if (food && target.age >= 700 && Math.hypot(distance, (f.z-(food.z ?? .5))*.5) < Math.max(.025, lengths[i] * .5 / (500 * 1.5 ** state.tier))) {
           commit(next => {
             next.meals[f.name]++;
             next.growthPeaks[f.name] = Math.max(next.growthPeaks[f.name],growth(dailyNetTotal(next.experience,f.name),next.experience.tournamentXp[f.name],next.meals[f.name]));
@@ -171,27 +209,47 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
       for(let i=0;i<fish.length;i++)for(let j=i+1;j<fish.length;j++){
         const a=fish[i],b=fish[j],key=i+':'+j, movable=collisionPush(lengths[i],lengths[j]);
         const radius=Math.max(.018,lengths[i]*.32/(500*1.5**state.tier))+Math.max(.018,lengths[j]*.32/(500*1.5**state.tier));
-        let dx=b.x-a.x,dy=b.y-a.y,distance=Math.hypot(dx,dy);
+        let dx=b.x-a.x,dy=b.y-a.y,dz=(b.z-a.z)*.5,distance=Math.hypot(dx,dy,dz);
         const old=contacts.get(key);
         if(old){
           if(distance>radius*1.6&&time-old>1800)contacts.delete(key);
           else if(distance<radius){
-            const ux=distance>.001?dx/distance:1,uy=distance>.001?dy/distance:0,push=(radius-distance)/(movable[0]+movable[1])+.002;
-            if(movable[0]){a.x=clamp(a.x-ux*push);a.y=clamp(a.y-uy*push);}
-            if(movable[1]){b.x=clamp(b.x+ux*push);b.y=clamp(b.y+uy*push);}
+            const ux=distance>.001?dx/distance:1,uy=distance>.001?dy/distance:0,uz=distance>.001?dz/distance:0,push=(radius-distance)/(movable[0]+movable[1])+.002;
+            if(movable[0]){a.x=clamp(a.x-ux*push);a.y=clamp(a.y-uy*push);a.z=clamp(a.z-uz*push*2);}
+            if(movable[1]){b.x=clamp(b.x+ux*push);b.y=clamp(b.y+uy*push);b.z=clamp(b.z+uz*push*2);}
           }
           continue;
         }
         if(!controls.has(a.name)&&!controls.has(b.name))continue;
-        const px=previous[j].x-previous[i].x,py=previous[j].y-previous[i].y,vx=dx-px,vy=dy-py;
-        const along=Math.max(0,Math.min(1,-(px*vx+py*vy)/(vx*vx+vy*vy||1)));
-        if(Math.hypot(px+vx*along,py+vy*along)>radius)continue;
+        const px=previous[j].x-previous[i].x,py=previous[j].y-previous[i].y,pz=(previous[j].z-previous[i].z)*.5,vx=dx-px,vy=dy-py,vz=dz-pz;
+        const along=Math.max(0,Math.min(1,-(px*vx+py*vy+pz*vz)/(vx*vx+vy*vy+vz*vz||1)));
+        if(Math.hypot(px+vx*along,py+vy*along,pz+vz*along)>radius)continue;
+        if ((controls.get(a.name)?.target === b.name || controls.get(b.name)?.target === a.name) && Math.abs(a.z-b.z) > .03) continue;
         const damage=collisionOutcome(lengths[i],lengths[j]);hits.push({a,b,damage});contacts.set(key,time);
         if(distance<.001){dx=1;dy=0;distance=1;}
-        const push=radius*.7+.035,ux=dx/distance,uy=dy/distance;
-        if(movable[0]){a.x=clamp(a.x-ux*push);a.y=clamp(a.y-uy*push);}
-            if(movable[1]){b.x=clamp(b.x+ux*push);b.y=clamp(b.y+uy*push);}
+        const push=radius*.7+.035,ux=dx/distance,uy=dy/distance,uz=dz/distance;
+        if(movable[0]){a.x=clamp(a.x-ux*push);a.y=clamp(a.y-uy*push);a.z=clamp(a.z-uz*push*2);}
+            if(movable[1]){b.x=clamp(b.x+ux*push);b.y=clamp(b.y+uy*push);b.z=clamp(b.z+uz*push*2);}
         for(const [index,f] of [a,b].entries()){if(movable[index]){f.bumpAt=time;f.stunnedUntil=time+550;}if(damage[index])f.hurtAt=time;}
+        for (const f of [a,b]) { const c=controls.get(f.name); if(c?.target){c.target=null;c.x=f.x;c.y=f.y;c.z=f.z;} }
+
+      }
+      // Natural swimming never injures fish. Resolve residual overlap after steering.
+      for (let pass = 0; pass < 3; pass++) for (let i = 0; i < fish.length; i++) for (let j = i + 1; j < fish.length; j++) {
+        const a = fish[i], b = fish[j];
+        if (controls.has(a.name) || controls.has(b.name)) continue;
+        const clearance = (lengths[i] + lengths[j]) * .5 / (500 * 1.5 ** state.tier);
+        const dx = b.x - a.x, dy = b.y - a.y, dz = (b.z-a.z)*.5, distance = Math.hypot(dx, dy, dz);
+        if (distance >= clearance) continue;
+        const movable = collisionPush(lengths[i], lengths[j]);
+        if (movable[0] && movable[1]) {
+          const eatingA = state.foods.some(p => p.fish === a.name), eatingB = state.foods.some(p => p.fish === b.name);
+          if (eatingA !== eatingB) movable[eatingA ? 0 : 1] = 0;
+        }
+        const ux = distance > .001 ? dx / distance : 1, uy = distance > .001 ? dy / distance : 0, uz = distance > .001 ? dz / distance : 0;
+        const push = Math.min(clearance - distance + .001, dt * .06) / (movable[0] + movable[1]);
+        if (movable[0]) { a.x = clamp(a.x - ux * push); a.y = clamp(a.y - uy * push); a.z = clamp(a.z-uz*push*2); }
+        if (movable[1]) { b.x = clamp(b.x + ux * push); b.y = clamp(b.y + uy * push); b.z = clamp(b.z+uz*push*2); }
       }
       if(hits.some(h=>h.damage.some(Boolean)))commit(next=>{for(const {a,b,damage} of hits){next.injuries[a.name]=Math.min(3,next.injuries[a.name]+damage[0]);next.injuries[b.name]=Math.min(3,next.injuries[b.name]+damage[1]);}});
       upgrade();
@@ -205,12 +263,17 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
     control(name, enabled) {
       if(!names.includes(name)||typeof enabled!=='boolean')throw new Error('控制指令无效');
       if(!enabled){controls.delete(name);return;}
-      const f=fish.find(f=>f.name===name);controls.set(name,{x:f.x,y:f.y,updatedAt:now(),lastMove:-Infinity});
+      const f=fish.find(f=>f.name===name);controls.set(name,{x:f.x,y:f.y,z:f.z,target:null,updatedAt:now(),lastMove:-Infinity});
     },
-    move(name,x,y) {
+    move(name,x,y,targetName) {
       const c=controls.get(name);if(!c)throw new Error('请先开启控制鱼儿');
       if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>1||y<0||y>1)throw new Error('移动位置无效');
+      if(targetName !== undefined && targetName !== null && (!names.includes(targetName) || targetName === name)) throw new Error('目标鱼儿无效');
       if(now()-c.lastMove<40)return;
+      const candidates=fish.filter(f=>f.name!==name && Math.hypot(f.x-x,f.y-y)<.12);
+      const target = targetName === null ? null : targetName !== undefined ? (c.target === targetName ? fish.find(f=>f.name===targetName) : candidates.find(f=>f.name===targetName)) : candidates.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+      c.target = target?.name || null;
+      if (!target) c.z = fish.find(f=>f.name===name).z;
       c.x=clamp(x);c.y=clamp(y);c.updatedAt=now();c.lastMove=now();
     },
     feed(name, { id, x, y }) {
@@ -225,14 +288,14 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
       if (!target) throw new Error('鱼儿正在吃食，请稍等一下');
       commit(next => {
         (next.days[day] ||= {})[name] = [...ids, id];
-        next.foods.push({ id: crypto.randomUUID(), fish: target.name, feeder: name, x, y, createdAt: now() });
+        next.foods.push({ id: crypto.randomUUID(), fish: target.name, feeder: name, x, y, z: target.z, createdAt: now() });
       });
       return true;
     },
     snapshot(name) {
       refresh(); const day = dayKey(new Date(now())), lengths = sizes();
       return { type: 'aquarium-state', serverTime: now(), day, limit: DAILY_LIMIT, remaining: DAILY_LIMIT - (state.days[day]?.[name]?.length || 0), tier: state.tier, error: failure,
-        fish: fish.map((f,i) => ({ ...f, ...Object.fromEntries(Object.entries(metrics[i]).filter(([key])=>key!=='dailyNets')), size: lengths[i], ...fishStage(lengths[i]), ...progress(f.name,lengths[i]), meals: state.meals[f.name], injuries:state.injuries[f.name], controlled:controls.has(f.name) })), foods: structuredClone(state.foods) };
+        fish: fish.map((f,i) => ({ ...f, ...Object.fromEntries(Object.entries(metrics[i]).filter(([key])=>key!=='dailyNets')), size: lengths[i], ...fishStage(lengths[i]), ...progress(f.name,lengths[i]), meals: state.meals[f.name], injuries:state.injuries[f.name], controlled:controls.has(f.name), pursuitTarget:controls.get(f.name)?.target || null })), foods: structuredClone(state.foods) };
     }
   };
 }

@@ -77,6 +77,7 @@ let actionEndsAt = null;
 let startTimer = null;
 let startAt = null;
 const nextHandAt = null; // 保留协议字段；结算没有自动续局计时。
+let voluntaryReveals = new Map();
 let revealedHands = [];
 let winnerDetails = [];
 let logLines = [];
@@ -114,7 +115,7 @@ function applyLoans() {
 function resetEmptyRoom() {
   if (kind === 'legacy' || roomMembers().length || isPlaying()) return;
   cash?.end(); tournament = null; phase = 'waiting'; handParticipants = []; board = []; pot = 0; currentBet = 0;
-  revealedHands = []; winnerDetails = []; handActions = []; actorSeat = null; clearActionTimer();
+  revealedHands = []; voluntaryReveals.clear(); winnerDetails = []; handActions = []; actorSeat = null; clearActionTimer();
   clearTimeout(startTimer); startTimer = null; startAt = null;
 }
 function saveTournaments() {
@@ -157,11 +158,12 @@ function applyModeSwitch() {
   }
   modeVote = null; SB = 10; BB = 20; blindLevel = 1;
   handParticipants = []; board = []; pot = 0; currentBet = 0; minRaise = BB;
-  lastRaise = null; handActions = []; revealedHands = []; winnerDetails = []; actorSeat = null; phase = 'waiting';
+  lastRaise = null; handActions = []; revealedHands = []; voluntaryReveals.clear(); winnerDetails = []; actorSeat = null; phase = 'waiting';
   for (const p of seatedPlayers()) {
     p.chips = entering ? START_CHIPS : scores.getBalance(p.name, dayKey()); p.balanceDay = dayKey();
     p.inHand = false; p.hole = null; p.bet = 0; p.totalBet = 0; p.refunded = 0;
     p.folded = false; p.allin = false; p.lastAction = null; p.lastRaise = null; p.nextConfirmed = false;
+    if (requiresPreparation()) p.ready = false;
     p.isDealer = false; p.isSB = false; p.isBB = false;
     clearTimeout(p.disconnectTimer); clearTimeout(p.idleTimer);
     if (!entering && !p.connected) scheduleDisconnect(p);
@@ -208,7 +210,7 @@ function newPlayer(token, name, ws, seat, balanceDay = dayKey()) {
     token, name, ws, seat, connected: true, chips: cash ? cash.balance(name) : kind === 'tournament' ? START_CHIPS : scores.getBalance(name, balanceDay), balanceDay,
     inHand: false, bet: 0, totalBet: 0, refunded: 0, folded: false, allin: false, hasActed: false,
     lastAction: null, lastRaise: null,
-    actedAtBet: null, hole: null, departed: false, ready: true, nextConfirmed: false,
+    actedAtBet: null, hole: null, departed: false, ready: !['cash', 'tournament'].includes(kind), nextConfirmed: false,
     disconnectTimer: null, idleTimer: null, isDealer: false, isSB: false, isBB: false,
   };
 }
@@ -236,21 +238,25 @@ function seatSpectators(date = dayKey()) {
   }
 }
 const eligiblePlayers = () => seatedPlayers().filter(p => (p.connected || tournament) && p.chips > 0 && !p.departed && isContender(p));
+const requiresPreparation = () => ['cash', 'tournament'].includes(kind);
+const preparationPlayers = () => seatedPlayers().filter(p => !p.departed && p.chips > 0 && isContender(p));
+const allPrepared = () => preparationPlayers().length >= 2 && preparationPlayers().every(p => p.connected && p.ready);
 function tryStart() {
   if (phase !== 'waiting' || persistenceError || (tournament && tournament.status !== 'running')) return;
   const today = dayKey();
   try { seatSpectators(today); refreshDailyBalances(today); }
   catch (error) { failPersistence(error); return; }
   if (!applyLoans()) return;
-  if (eligiblePlayers().length < 2) {
+  if (eligiblePlayers().length < 2 || (requiresPreparation() && !allPrepared())) {
     clearTimeout(startTimer); startTimer = null; startAt = null; return;
   }
   if (startTimer !== null) return;
   startAt = Date.now() + START_DELAY_MS;
-  log('玩家已就位，即将自动开局');
+  log(requiresPreparation() ? '全员已准备，即将开局' : '玩家已就位，即将自动开局');
   startTimer = setTimeout(() => { startTimer = null; startAt = null; startHand(); }, START_DELAY_MS);
 }
 function startHand() {
+  if (phase === 'waiting' && requiresPreparation() && !allPrepared()) { tryStart(); broadcastAll(); return; }
   if (isPlaying() || persistenceError || (tournament && tournament.status !== 'running')) return;
   if (tournament) { const blind = blindAt(Date.now() - tournament.startedAt, TOURNAMENT_BLIND_MS); SB = blind.sb; BB = blind.bb; blindLevel = blind.level; }
   if (!applyLoans()) return;
@@ -267,10 +273,11 @@ function startHand() {
     p.inHand = false; p.hole = null; p.bet = 0; p.totalBet = 0; p.refunded = 0; p.folded = false;
     p.allin = false; p.isDealer = false; p.isSB = false; p.isBB = false;
     p.lastAction = null; p.lastRaise = null; p.nextConfirmed = false;
+    if (requiresPreparation()) p.ready = false;
     clearTimeout(p.idleTimer); p.idleTimer = null;
   }
   handParticipants = [];
-  board = []; pot = 0; currentBet = 0; minRaise = BB; lastRaise = null; revealedHands = []; winnerDetails = [];
+  board = []; pot = 0; currentBet = 0; minRaise = BB; lastRaise = null; revealedHands = []; voluntaryReveals.clear(); winnerDetails = [];
   handActions = [];
   if (eligible.length < 2) {
     phase = 'waiting'; actorSeat = null; clearActionTimer();
@@ -365,7 +372,7 @@ function endBettingRound() {
   if (live.length === 1) {
     refundUncalled();
     const winner = live[0]; winner.chips += pot;
-    revealedHands = [];
+    revealedHands = []; voluntaryReveals.clear();
     winnerDetails = [{ name: winner.name, win: pot, reason: 'fold' }];
     log(`${winner.name} 赢得底池 ${pot} 筹码`); finishHand([{ name: winner.name, win: pot }]); return;
   }
@@ -515,16 +522,19 @@ function publicStateFor(viewer) {
     if (!p) { ps.push({ seat, empty: true }); continue; }
     let cards = viewer === p && p.hole ? p.hole.map(cardStr) : null;
     if (phase === 'settlement' && p.hole && revealedHands.some(row => row.name === p.name)) cards = p.hole.map(cardStr);
+    const shown = voluntaryReveals.get(p.name) || [];
+    if (phase === 'settlement' && viewer !== p && shown.length && p.hole) cards = p.hole.map((card, index) => shown.includes(index) ? cardStr(card) : null);
     const daily = dayScores.find(row => row.name === p.name);
     ps.push({
       seat, name: p.name, chips: p.chips, bet: p.bet, totalBet: p.totalBet,
       connected: p.connected, departed: p.departed, folded: p.folded, allin: p.allin,
       lastAction: p.lastAction || null, lastRaise: p.lastRaise || null,
       inHand: p.inHand, isDealer: p.isDealer, isSB: p.isSB, isBB: p.isBB,
-      ready: true, nextConfirmed: p.nextConfirmed === true,
+      ready: p.ready === true, preparationRequired: requiresPreparation() && phase === 'waiting' && preparationPlayers().includes(p), nextConfirmed: p.nextConfirmed === true,
       nextRequired: phase === 'settlement' && players.get(p.token) === p && !p.departed && isContender(p),
       tournamentRank: tournament?.players.find(r => r.name === p.name)?.rank ?? null,
       cardCount: p.hole ? 2 : 0, cards, isYou: viewer === p,
+      shownCardIndices: shown, canShowCards: phase === 'settlement' && viewer === p && p.folded && handParticipants.includes(p) && !!p.hole && !p.departed,
       canRebuy: !cash && kind !== 'tournament' && !tournament && !p.departed && p.chips === 0 && !p.inHand && !persistenceError,
       canRaise: p.inHand && canRaise(p), daily: { net: daily?.net || 0, rebuyCount: daily?.rebuyCount || 0, rebuyTotal: daily?.rebuyTotal || 0, hands: daily?.hands || 0 },
     });
@@ -532,7 +542,7 @@ function publicStateFor(viewer) {
   return {
     type: 'state', room: kind === 'legacy' ? null : kind, mode: kind === 'cash' ? 'cash' : tournament || kind === 'tournament' ? 'tournament' : 'normal', cash: cash ? { id: cash.state()?.id, total: 50000 * ALLOWED_NAMES.length, requests: cash.state()?.requests.slice(-50) || [], balances: cash.state()?.balances || {} } : null, tournament: tournamentState(), modeVote, phase, handNo, board: board.map(cardStr), pot, currentBet, minRaise, lastRaise, actions: handActions,
     sb: SB, bb: BB, toAct: actorSeat, players: ps, startChips: START_CHIPS,
-    log: logLines.slice(-30), revealed: revealedHands, winnerDetails, serverTime: Date.now(),
+    log: logLines.slice(-30), voluntaryReveals: phase === 'settlement' ? handParticipants.filter(p => voluntaryReveals.has(p.name)).map(p => ({name:p.name, cards:p.hole.map((card,index) => voluntaryReveals.get(p.name).includes(index) ? cardStr(card) : null)})) : [], revealed: revealedHands, winnerDetails, serverTime: Date.now(),
     startAt, nextHandAt, actionEndsAt, scoreDate, persistenceError,
     spectators: [...spectators.values()].map(p => ({ name: p.name, connected: p.connected })),
   };
@@ -727,6 +737,16 @@ wss.on('connection', ws => {
         case 'act':
           if (!p) { send(ws, { type: 'error', msg: '等待入座后才能行动' }); return; }
           applyAction(p, String(msg.action || ''), msg.amount); break;
+        case 'show-cards': {
+          if (!p || p.departed || phase !== 'settlement' || msg.handNo !== handNo || !p.folded || !p.hole || !handParticipants.includes(p) || (msg.index !== 0 && msg.index !== 1)) {
+            send(ws, { type: 'error', msg: '仅可在本局结算时亮出自己的弃牌' }); break;
+          }
+          const previous = voluntaryReveals.get(p.name) || [];
+          const shown = previous.includes(msg.index) ? previous.filter(i => i !== msg.index) : [...previous, msg.index].sort();
+          if (shown.length) voluntaryReveals.set(p.name, shown); else voluntaryReveals.delete(p.name);
+          log(`${p.name} ${shown.includes(msg.index) ? '亮出' : '收起'}第 ${msg.index + 1} 张弃牌`); broadcastAll();
+          break;
+        }
         case 'rebuy': {
           if (tournament || kind === 'tournament' || cash) { send(ws, { type: 'error', msg: cash ? '五万分模式不能补分，可向其他玩家申请借分' : '锦标赛禁止补分，出局后只能观战' }); return; }
           if (!p || p.departed) { send(ws, { type: 'error', msg: '请先入座' }); return; }
@@ -750,6 +770,10 @@ wss.on('connection', ws => {
           if (!p.nextConfirmed) { p.nextConfirmed = true; log(`${p.name} 已确认下一局`); }
           tryNextHand(); broadcastAll(); break;
         case 'ready':
+          if (requiresPreparation()) {
+            if (!p || phase !== 'waiting' || msg.handNo !== handNo || !preparationPlayers().includes(p)) { send(ws, {type:'error', msg:'请在等待开局时准备'}); break; }
+            p.ready = true;
+          }
           if (p) { tryStart(); broadcastAll(); } break;
         case 'leave':
           if (token) removePlayer(token, '离开了牌桌'); token = null; break;
@@ -761,7 +785,7 @@ wss.on('connection', ws => {
     if (!token) return;
     const q = players.get(token) || spectators.get(token);
     if (!q || q.ws !== ws) return;
-    q.connected = false; scheduleDisconnect(q);
+    q.connected = false; if (requiresPreparation() && phase === 'waiting') q.ready = false; scheduleDisconnect(q);
     log(`${q.name} 连接中断，正在等待重连`); tryStart(); broadcastAll();
   });
 });

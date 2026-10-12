@@ -132,3 +132,51 @@ test('lower level cannot displace higher level, including sustained contact',()=
 test('collision push priority uses level first and keeps peers symmetric',()=>{
  const {collisionPush}=require('../aquarium');assert.deepEqual(collisionPush(88.8,88.7),[0,1]);assert.deepEqual(collisionPush(88.7,88.8),[1,0]);assert.deepEqual(collisionPush(74,74),[1,1]);
 });
+
+
+test('natural swimming separates mixed-size fish over two minutes without injuries',()=>fixture(dataDir=>{
+ let time=Date.parse('2026-10-12T04:00:00Z');const opts={dataDir,names,now:()=>time};createAquarium(opts);
+ const file=path.join(dataDir,'aquarium.json'),saved=JSON.parse(fs.readFileSync(file));saved.growthPeaks[names[0]]=150;fs.writeFileSync(file,JSON.stringify(saved));
+ const a=createAquarium(opts);
+ for(let step=0;step<1200;step++){
+  time+=100;a.tick();const snapshot=a.snapshot(names[0]);assert.equal(snapshot.error,null);
+  assert.ok(snapshot.fish.every(f=>f.injuries===0));
+  if(step<20)continue;
+  for(let i=0;i<snapshot.fish.length;i++)for(let j=i+1;j<snapshot.fish.length;j++){
+   const x=snapshot.fish[i],y=snapshot.fish[j],minimum=(x.size+y.size)*.32/(500*1.5**snapshot.tier);
+   assert.ok(Math.hypot(x.x-y.x,x.y-y.y,(x.z-y.z)*.5)>=minimum-.001,'natural swimmers keep body clearance');
+  }
+ }
+}));
+
+
+test('depth plane locks during control, pursuit converges and free swimming resumes',()=>fixture(dataDir=>{
+ let time=100000;const a=createAquarium({dataDir,names:['A','B'],now:()=>time});
+ a.control('A',true);a.control('B',true);const initial=a.snapshot('A').fish;
+ for(let i=0;i<20;i++){time+=100;a.move('A',.15,.6,null);a.tick();}
+ assert.equal(a.snapshot('A').fish[0].z,initial[0].z);
+ const target=a.snapshot('A').fish[1];time+=100;a.move('A',target.x,target.y,'B');
+ let collision=false;
+ for(let i=0;i<80;i++){time+=100;a.tick();const snap=a.snapshot('A');if(snap.fish[0].bumpAt){collision=true;assert.equal(snap.fish[0].pursuitTarget,null);break;}}
+ assert.equal(collision,true);
+ const z=a.snapshot('A').fish[0].z;a.control('A',false);for(let i=0;i<20;i++){time+=100;a.tick();}
+ assert.notEqual(a.snapshot('A').fish[0].z,z);
+}));
+
+test('natural avoiding turns are bounded and cannot snap between route and avoidance',()=>fixture(dataDir=>{
+ let time=100000;const a=createAquarium({dataDir,names,now:()=>time,results:()=>[{name:names[0],dailyNets:{'1969-12-31':70000}}]});
+ let previous=a.snapshot(names[0]).fish;
+ for(let i=0;i<600;i++){time+=100;a.tick();const next=a.snapshot(names[0]).fish;for(let j=0;j<next.length;j++){const d=next[j].angle-previous[j].angle;assert.ok(Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))<=.125001);assert.ok(Math.hypot(next[j].x-previous[j].x,next[j].y-previous[j].y)<.065);}previous=next;}
+}));
+
+test('screen overlap at different depths causes no contact until pursuit aligns depths',()=>fixture(dataDir=>{
+ let time=100000;const a=createAquarium({dataDir,names:['A','B'],now:()=>time});a.control('A',true);
+ for(let i=0;i<200;i++){time+=100;a.move('A',.15,.15,null);a.tick();if(a.snapshot('A').fish[1].z>.7)break;}
+ const b=a.snapshot('A').fish[1];assert.ok(b.z>.7);a.control('B',true);
+ for(let i=0;i<50;i++){time+=100;a.move('A',b.x,b.y,null);a.tick();}
+ let f=a.snapshot('A').fish;assert.equal(f[0].bumpAt,undefined);assert.equal(f[1].bumpAt,undefined);
+ assert.ok(Math.hypot(f[0].x-b.x,f[0].y-b.y)<.03);
+ time+=100;a.move('A',b.x,b.y,'B');
+ for(let i=0;i<40;i++){time+=100;a.tick();if(a.snapshot('A').fish[0].bumpAt)break;}
+ f=a.snapshot('A').fish;assert.ok(f[0].bumpAt>0);assert.equal(f[0].pursuitTarget,null);
+}));

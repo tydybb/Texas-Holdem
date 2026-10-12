@@ -7,7 +7,7 @@ test('login stops in hall; roles globally unique; independent tables and hall re
   const a=await server.connect('大橙子'),b=await server.connect('力文'),c=await server.connect('飞哥'),d=await server.connect('王总');
   assert.equal(a.state,undefined);
   const dupe=await server.connect();dupe.send({type:'join',name:a.name,password:'regression-only'});await dupe.wait(m=>m.type==='error');
-  await enter(a,'normal');await enter(b,'normal');await enter(c,'cash');await enter(d,'cash');
+  await enter(a,'normal');await enter(b,'normal');await enter(c,'cash');await enter(d,'cash');c.send({type:'ready',handNo:0});d.send({type:'ready',handNo:0});
   const n=await a.waitState(s=>s.phase==='preflop'),cash=await c.waitState(s=>s.phase==='preflop');
   assert.equal(n.players.filter(p=>!p.empty).length,2);assert.equal(cash.players.filter(p=>!p.empty).length,2);
   assert.equal(player(cash,c.name).chips+player(cash,c.name).totalBet,50000);
@@ -19,7 +19,7 @@ test('login stops in hall; roles globally unique; independent tables and hall re
 });
 test('approved loan waits for next hand, conserves balance, no repeated 50000; empty room resets',async()=>{
  await withServer({lobby:true,env:{START_DELAY_MS:'250',ACTION_TIMEOUT_MS:'10000'}},async server=>{
-  const a=await server.connect('大橙子'),b=await server.connect('力文');await enter(a,'cash');await enter(b,'cash');
+  const a=await server.connect('大橙子'),b=await server.connect('力文');await enter(a,'cash');await enter(b,'cash');a.send({type:'ready',handNo:0});b.send({type:'ready',handNo:0});
   const playing=await a.waitState(s=>s.phase==='preflop');
   a.send({type:'borrow-request',lender:b.name,amount:1000});
   const req=(await b.waitState(s=>s.cash?.requests.length)).cash.requests[0];
@@ -44,7 +44,7 @@ test('approved loan waits for next hand, conserves balance, no repeated 50000; e
 });
 test('tournament finishes with ranks, confirmations return each role to hall and clear empty match',async()=>{
  await withServer({lobby:true,env:{START_DELAY_MS:'300',ACTION_TIMEOUT_MS:'10000'}},async server=>{
-  const a=await server.connect('大橙子'),b=await server.connect('力文');await enter(a,'tournament');await enter(b,'tournament');
+  const a=await server.connect('大橙子'),b=await server.connect('力文');await enter(a,'tournament');await enter(b,'tournament');a.send({type:'ready',handNo:0});b.send({type:'ready',handNo:0});
   const stop=autoPlay([a,b],(s,p)=>({action:'raise',amount:p.chips+p.bet}));
   try {let previous=0,ended;for(let i=0;i<12;i++){ended=await a.waitState(s=>s.phase==='settlement'&&s.handNo>previous);previous=ended.handNo;if(ended.tournament.status==='finished')break;await confirmNext([a,b],previous);}
    assert.equal(ended.tournament.status,'finished');assert.ok(ended.tournament.players.every(p=>p.rank));
@@ -64,5 +64,17 @@ test('room rejoin preserves mode and balance; stale socket cannot act and normal
   const mark=recovered.mark();recovered.send({type:'return-hall'});await recovered.wait(m=>m.type==='hall','hall',3000,mark);
   recovered.send({type:'enter-room',room:'normal'});const normal=await recovered.waitState(s=>s.room==='normal');
   assert.equal(player(normal,a.name).chips,1000);assert.deepEqual(await server.fetchJson('/api/history'),[]);
+ });
+});
+
+for (const room of ['cash','tournament']) test(`${room} waits for every player to prepare and new arrival cancels scheduled start`,async()=>{
+ await withServer({lobby:true,env:{START_DELAY_MS:'300',ACTION_TIMEOUT_MS:'10000'}},async server=>{
+ const a=await server.connect('大橙子'),b=await server.connect('力文'),c=await server.connect('飞哥');
+ await enter(a,room);await enter(b,room);await delay(400);assert.equal(a.state.phase,'waiting');assert.equal(a.state.startAt,null);
+ a.send({type:'ready',handNo:0});await a.waitState(s=>player(s,a.name).ready);await delay(350);assert.equal(a.state.phase,'waiting');
+ b.send({type:'ready',handNo:0});await a.waitState(s=>s.startAt!==null);
+ await enter(c,room);await a.waitState(s=>s.players.some(p=>p.name===c.name)&&s.startAt===null);await delay(350);assert.equal(a.state.phase,'waiting');
+ if(room==='tournament')assert.equal(a.state.tournament,null);
+ c.send({type:'ready',handNo:0});const started=await a.waitState(s=>s.phase==='preflop');assert.equal(started.players.filter(p=>p.inHand).length,3);
  });
 });

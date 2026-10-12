@@ -44,7 +44,14 @@
     c.strokeStyle=s.dark;c.lineWidth=1;c.beginPath();c.arc(17,2,10,1.3,2.6);c.stroke();
     if(eating)oval(32,2,3,4,'#3f3540');else{c.strokeStyle='#533947';c.beginPath();c.moveTo(30,3);c.quadraticCurveTo(33,5,34,2);c.stroke();}
   }
-  function backdrop(c,w,h,t) {
+  function atmosphere(timestamp) {
+    const hour = ((timestamp / 3600000 + 8) % 24 + 24) % 24;
+    const smooth = n => { n = Math.max(0, Math.min(1, n)); return n*n*(3-2*n); };
+    const daylight = smooth((hour-5)/3) * (1-smooth((hour-17)/3));
+    const warmth = Math.max(0,1-Math.abs(hour-6.5)/1.5,1-Math.abs(hour-18)/1.5);
+    return {daylight,warmth,label:hour<5||hour>=20?'月夜':hour<8?'晨曦':hour<17?'日光':hour<20?'暮色':'月夜'};
+  }
+  function backdrop(c,w,h,t,light={daylight:1,warmth:0}) {
     const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#9cddd3');g.addColorStop(.25,'#4caaa9');g.addColorStop(.65,'#227885');g.addColorStop(1,'#144c65');c.fillStyle=g;c.fillRect(0,0,w,h);
     const glow=c.createRadialGradient(w*.3,0,0,w*.3,0,w*.8);glow.addColorStop(0,'#efffde77');glow.addColorStop(1,'#b7eee000');c.fillStyle=glow;c.fillRect(0,0,w,h);
     for(let i=0;i<5;i++){c.fillStyle='#e2ffe513';c.beginPath();const x=w*(i*.25-.2)+Math.sin(t/12000+i)*10;c.moveTo(x,0);c.lineTo(x+w*.045,0);c.lineTo(x+w*.32,h);c.lineTo(x+w*.12,h);c.fill();}
@@ -56,7 +63,29 @@
     rock(w*.07,h-24,Math.min(45,w*.09));rock(w*.91,h-23,Math.min(61,w*.11));rock(w*.98,h-14,28);
     function plant(x,size,color,offset){c.save();c.translate(x,h-22);c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-8,-size*.5,Math.sin(t/2300+offset)*7,-size);c.stroke();for(let i=1;i<6;i++){const y=-i*size/6,side=i%2?1:-1,sway=Math.sin(t/2300+offset+i*.15)*4;c.fillStyle=color;c.beginPath();c.moveTo(0,y);c.bezierCurveTo(side*24+sway,y-4,side*30+sway,y-25,side*17+sway,y-21);c.quadraticCurveTo(side*5,y-22,0,y);c.fill();c.strokeStyle='#c4e7bd40';c.lineWidth=.7;c.beginPath();c.moveTo(0,y);c.lineTo(side*18+sway,y-18);c.stroke();}c.restore();}
     const plantH=Math.min(h*.27,135);plant(w*.045,plantH,'#397f79',1);plant(w*.13,plantH*.65,'#73aa8e',2);plant(w*.91,plantH*.8,'#478e85',3);plant(w*.98,plantH*1.15,'#8cb798',4);
-    for(let i=0;i<10;i++){const x=(i*173%997)/997*w+Math.sin(t/4000+i)*5,y=h-(t*.012+i*91)%(h+15);c.strokeStyle='#e3fff02e';c.lineWidth=.8;c.beginPath();c.arc(x,y,1.5+i%3,0,Math.PI*2);c.stroke();}
+    // Ribbon grasses grow in uneven banks, leaving the centre open for fish.
+    const blades = w < 600 ? 32 : 54;
+    for(let i=0;i<blades;i++){
+      const bank=i%2,cluster=(i*0.61803398875)%1;
+      const x=bank?w*(.81+.19*cluster):w*(.19*cluster),base=h-20+(i%5)*3;
+      const length=Math.min(h*.4,210)*(.35+((i*37)%101)/150);
+      const sway=Math.sin(t/3100+i*.9)*length*.07,lean=Math.sin(i*2.3)*length*.15;
+      const color=c.createLinearGradient(x,base,x,base-length);color.addColorStop(0,'#244f43');color.addColorStop(1,i%3?'#609b6e':'#8ab88a');
+      c.fillStyle=color;c.beginPath();c.moveTo(x-3,base);c.bezierCurveTo(x+lean-8,base-length*.35,x+sway+lean-6,base-length*.8,x+sway+lean,base-length);c.bezierCurveTo(x+sway+lean+3,base-length*.7,x+lean+6,base-length*.3,x+3,base);c.fill();
+    }
+    for(let i=0;i<6;i++)plant(w*(i<3?.055+i*.047:.85+(i-3)*.055),plantH*(.4+(i%3)*.23),i%2?'#579b78':'#367e66',i+6);
+    // Small bubble streams vary in speed and size, without covering the entire tank.
+    const bubbles=w<600?22:38;
+    for(let i=0;i<bubbles;i++){
+      const base=[.11,.87,.94][i%3]*w,progress=((t*(.018+(i%5)*.003)+i*71)%(h+30))/(h+30);
+      const x=base+Math.sin(t/1800+i)*5+Math.sin(progress*8+i)*9,y=h-progress*(h+30),r=1.3+(i%4)*.8;
+      c.strokeStyle='rgba(222,255,245,'+(.16+(1-progress)*.17)+')';c.lineWidth=.8;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();
+      c.fillStyle='#edfff477';c.beginPath();c.arc(x-r*.3,y-r*.35,.7,0,Math.PI*2);c.fill();
+    }
+    // Tint only the environment; fish keep their own readable scene lighting.
+    c.fillStyle=`rgba(4,17,49,${(1-light.daylight)*.66})`;c.fillRect(0,0,w,h);
+    if(light.warmth){const sunset=c.createLinearGradient(0,0,0,h);sunset.addColorStop(0,`rgba(255,174,101,${light.warmth*.25})`);sunset.addColorStop(1,'rgba(255,174,101,0)');c.fillStyle=sunset;c.fillRect(0,0,w,h);}
+    const shimmer=c.createRadialGradient(w*.65,0,0,w*.65,0,Math.max(w,h)*.7);shimmer.addColorStop(0,`rgba(166,215,255,${(1-light.daylight)*.13})`);shimmer.addColorStop(1,'rgba(166,215,255,0)');c.fillStyle=shimmer;c.fillRect(0,0,w,h);
     c.strokeStyle='#eaffed88';c.lineWidth=1;c.beginPath();c.moveTo(12,10);c.quadraticCurveTo(w*.5,15+Math.sin(t/4000)*2,w-12,10);c.stroke();
     const edge=c.createLinearGradient(0,0,w,0);edge.addColorStop(0,'#e9ffe833');edge.addColorStop(.03,'#e9ffe800');edge.addColorStop(.95,'#e9ffe800');edge.addColorStop(1,'#e9ffe822');c.fillStyle=edge;c.fillRect(0,0,w,h);
   }
@@ -71,5 +100,5 @@
     for(const x of [-10,10]){oval(x,-5,5.8,7,'#fffae8');oval(x*.86,-4.5,3.3,4.4,'#143349');oval(x*.86+1,-6.7,1.2,1.5,'white');}
     c.strokeStyle='#61483d';c.lineWidth=1.3;c.beginPath();c.arc(0,5,3,.1,Math.PI-.1);c.stroke();
   }
-  window.AquariumArt={species,fish,front,backdrop};
+  window.AquariumArt={species,fish,front,backdrop,atmosphere};
 })();

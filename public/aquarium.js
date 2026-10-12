@@ -17,6 +17,10 @@
   function setControl(enabled){if(!connected||!active)return;if(transmit({type:'aquarium-control',enabled}))controlPending=true;}
   function movePointer(e,force=false){
     const r=canvas.getBoundingClientRect(),g=geometry();pointerTarget={x:Math.max(0,Math.min(1,(e.clientX-r.left-g.left)/g.spanX)),y:Math.max(0,Math.min(1,(e.clientY-r.top-g.top)/g.side))};
+    if (controlling) {
+      const candidates=(state?.fish||[]).filter(f=>f.name!==me).map(f=>{const p=positions.get(f.name)||f,screen=point(p.x,p.y);return {f,d:Math.hypot(e.clientX-r.left-screen.x,e.clientY-r.top-screen.y),radius:Math.max(20,f.size*geometry().side/(500*1.5**state.tier)*(1.3-(p.z??.5)*.6)*.65)};}).filter(p=>p.d<p.radius).sort((a,b)=>a.d-b.d);
+      pointerTarget.target=candidates[0]?.f.name||null;
+    }
     if(controlling&&(force||performance.now()-lastMove>65)){lastMove=performance.now();transmit({type:'aquarium-move',...pointerTarget});}
     return pointerTarget;
   }
@@ -40,21 +44,29 @@
     canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); ctx.setTransform(ratio, 0, 0, ratio, 0, 0);renderer3d?.resize(width,height);
   }
   function ellipse(x,y,rx,ry,color) { ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill(); }
-  function background(t) {window.AquariumArt.backdrop(ctx,width,height,reduced.matches?t*.25:t);}
+  function background(t) {
+    const timestamp=state?state.serverTime+performance.now()-receipt:Date.now();
+    const light=window.AquariumArt.atmosphere(timestamp);
+    window.AquariumArt.backdrop(ctx,width,height,reduced.matches?0:t,light);
+    renderer3d?.lighting?.(light);
+    const watermark=document.querySelector('.aq-watermark');
+    if(watermark&&watermark.textContent!==light.label+' · 一起游，慢慢长大。')watermark.textContent=light.label+' · 一起游，慢慢长大。';
+  }
   function drawFish(f, t, dt, index) {
     let p=positions.get(f.name);
     const desired=Math.cos(f.angle)>=0?1:-1;
-    if(!p){p={x:f.x,y:f.y,heading:{face:desired},tilt:0,phase:index*1.9};positions.set(f.name,p);}
+    if(!p){p={x:f.x,y:f.y,heading:{face:desired},tilt:0,phase:index*1.9,z:f.z??.5};positions.set(f.name,p);}
     const pose=window.AquariumMotion.turnPose(p.heading,f.angle,dt,reduced.matches);
     const blend=1-Math.exp(-dt*pose.slowing/110);p.x+=(f.x-p.x)*blend;p.y+=(f.y-p.y)*blend;
     p.tilt+=(Math.sin(f.angle)*.18-p.tilt)*blend;
-    const scale=geometry().side/(500*1.5**state.tier),len=f.size*scale;
+    p.z+=((f.z??.5)-p.z)*blend;
+    const scale=geometry().side/(500*1.5**state.tier),len=f.size*scale*(1.3-p.z*.6);
     const {x,y}=point(p.x,p.y);
     const eating=state.serverTime+(performance.now()-receipt)-f.eatenAt;
     const chasing=state.foods.some(food=>food.fish===f.name);
     p.phase+=dt*pose.slowing/(reduced.matches?430:chasing?120:210);
     const phase=p.phase;
-    renderEntries.push({...f,renderX:x,renderY:y,renderLength:len,hitAge:f.bumpAt?state.serverTime+performance.now()-receipt-f.bumpAt:Infinity,reducedMotion:reduced.matches});
+    renderEntries.push({...f,renderDepth:p.z,renderX:x,renderY:y,renderLength:len,hitAge:f.bumpAt?state.serverTime+performance.now()-receipt-f.bumpAt:Infinity,reducedMotion:reduced.matches});
     // Never substitute a different species while the authoritative model loads.
     if(!renderer3d?.has(f.name,f.modelKey||'8m'))return;
     if(f.controlled){ctx.strokeStyle=f.name===me?'#fff0af':'#bce8ec66';ctx.lineWidth=1.5;ctx.setLineDash([3,4]);ctx.beginPath();ctx.ellipse(x,y,len*.65,len*.4,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}
@@ -132,10 +144,11 @@
     },
     update(message) {
       if(!active)return;state=message;receipt=performance.now();controlling=!!message.fish.find(f=>f.name===me)?.controlled;controlPending=false;
+      if (controlling && pointerTarget?.target && !message.fish.find(f=>f.name===me)?.pursuitTarget) { const f=message.fish.find(f=>f.name===me);pointerTarget={x:f.x,y:f.y,target:null}; }
       label('aq-count',`${message.remaining} / ${message.limit}`);
       label('aq-tier',`Lv.${message.tier+1} · ${message.tier===0?'浅海鱼缸':'扩容鱼缸'} · 容量 ×${(1.5**(message.tier*2)).toFixed(1)}`);
       if(lastTier!==null&&message.tier>lastTier)upgradedUntil=performance.now()+5000;
-      label('aq-hint',message.error||(controlling?'控制中：鼠标移动 / 手机拖动 · Esc 或按钮退出':performance.now()<upgradedUntil?'鱼缸升级了！鱼儿有了更宽敞的家。':message.remaining===0?'今天的鱼食用完了，北京时间零点补充。':'轻触水面投喂，最近的空闲鱼儿会游来吃食。'));
+      label('aq-hint',message.error||(controlling?'控制中：指向鱼儿会靠近其深度 · Esc 或按钮退出':performance.now()<upgradedUntil?'鱼缸升级了！鱼儿有了更宽敞的家。':message.remaining===0?'今天的鱼食用完了，北京时间零点补充。':'轻触水面投喂，最近的空闲鱼儿会游来吃食。'));
       if(lastTier!==null&&message.tier>lastTier){$('aq-scene').classList.remove('aq-upgrade');void $('aq-scene').offsetWidth;$('aq-scene').classList.add('aq-upgrade');}
       lastTier=message.tier;controls();details();
     },

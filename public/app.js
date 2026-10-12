@@ -25,6 +25,7 @@ let intentionalLeave = false;
 let joining = false;
 let awaitingRejoin = Boolean(token);
 let actionPending = false;
+let allInIntent = null;
 let rebuyPending = false;
 let nextPending = false;
 let raiseKey = '';
@@ -132,25 +133,7 @@ function setMobilePage(index) {
 }
 function syncGameScroll() {
   if (!state || $('app').classList.contains('hidden')) return;
-  const container = $('game-scroll');
-  // Hidden pages ignore scroll writes. Keep the reset pending until this page is shown.
-  if ((window.innerWidth <= 960 && mobilePage !== 0) || !container.getClientRects().length) return;
-  if (['preflop', 'flop', 'turn', 'river'].includes(state.phase) && scrollHandNo !== state.handNo) {
-    // The new hand starts at the table, independently of the previously viewed result.
-    container.scrollTop = 0;
-    scrollHandNo = state.handNo;
-    scrolledResultKey = null;
-  }
-  if (state.phase !== 'settlement' || !state.winnerDetails?.length || !$('hist-overlay').classList.contains('hidden')) return;
-  const key = `${state.scoreDate || ''}:${state.handNo}`;
-  if (scrolledResultKey === key) return;
-  // Scroll this container directly; scrollIntoView could also move the document.
-  const result = $('winner-panel').querySelector('.winner-result') || $('winner-panel');
-  const panelTop = result.getBoundingClientRect().top;
-  const viewportTop = container.getBoundingClientRect().top;
-  const inset = $('app').classList.contains('compact-game') ? 0 : 8;
-  container.scrollTop = Math.max(0, container.scrollTop + panelTop - viewportTop - inset);
-  scrolledResultKey = key;
+  $('game-scroll').scrollTop = 0;
 }
 function changeMobilePage(direction) { unlockAudio(); setMobilePage(mobilePage + direction); playAudio('check'); }
 $('page-prev').onclick = () => changeMobilePage(-1);
@@ -251,6 +234,7 @@ function connect() {
   };
   socket.onclose = () => {
     if (socket !== ws) return;
+    closeAllIn();
     if (intentionalLeave) { setConnection('已离桌 · 选择角色可重新连接', 'offline'); return; }
     joining = false; setConnection('连接中断 · 自动重连', 'offline'); if (state) renderActions();
     const delay = Math.min(800 * (2 ** reconnectAttempt++), 5000);
@@ -259,6 +243,7 @@ function connect() {
   socket.onerror = () => { if (socket === ws) setConnection('连接不稳定 · 正在恢复', 'offline'); };
 }
 function resetSession({ preserveStoredToken = false } = {}) {
+  closeAllIn();
   window.PokerAquarium?.leave();
   token = null;
   // Another page owns this shared token after takeover. Clear only this page's memory.
@@ -326,6 +311,7 @@ function renderSuit(suit, className) {
   return symbol ? `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${symbol.path}"></path></svg>` : `<span class="${className}" aria-hidden="true">${esc(suit)}</span>`;
 }
 function renderCard(card, small = false) {
+  if (card == null) return renderHiddenCards(1);
   const value = String(card); const suit = value.slice(-1); const rank = value.slice(0, -1); const red = suit === '♥' || suit === '♦';
   const court = CARD_SUITS[suit] && ['J', 'Q', 'K'].includes(rank);
   const index = `<span class="card-rank">${esc(rank)}</span>${renderSuit(suit, 'card-mark')}`;
@@ -382,17 +368,23 @@ function renderBoard() {
 function renderWinners() {
   const details = ['showdown', 'settlement'].includes(state.phase) ? state.winnerDetails || [] : [];
   $('winner-panel').classList.toggle('hidden', details.length === 0);
-  patchHTML($('winner-panel'), details.length ? '<div class="winner-panel-heading"><span>本局结果</span><small>WINNING HANDS</small></div>' + details.map(winner => {
+  $('table-details').textContent=details.length?'赢家：'+details.map(w=>w.name+' +'+number(w.win)).join('、')+' · 查看明细':'下注与结算明细';
+  $('winner-panel').innerHTML = details.length ? '<div class="winner-panel-heading"><span>本局结果</span><small>WINNING HANDS</small></div>' + details.map(winner => {
     const showdown = winner.reason === 'showdown';
     const pools = showdown && winner.poolNames?.length ? `<div class="winner-pools">${winner.poolNames.map(esc).join(' · ')}</div>` : '';
     const bestCards = showdown ? (winner.bestCards || []).slice(0, 5) : [];
     const used = new Set(bestCards);
     const publicCards = showdown && state.board?.length ? `<div class="winner-board" aria-label="公共牌，金色表示组成该赢家牌型"><span class="result-card-label">公共牌（本牌型）</span><div class="winner-board-cards">${state.board.map(card => `<span class="winner-board-card ${used.has(card) ? 'winning-card' : 'unused-card'}" data-card="${esc(card)}" title="${used.has(card) ? '用于本牌型' : '未用于本牌型'}">${renderCard(card, true)}</span>`).join('')}</div></div>` : '';
-    const result = showdown ? `<strong class="best-hand-desc">${esc(winner.desc || '摊牌获胜')}</strong><div class="winner-hand-layout"><div class="winner-best"><span class="result-card-label">最佳五张</span><div class="best-hand-cards">${renderCards(bestCards, true)}</div></div>${publicCards}</div>` : '<p class="fold-result">其余玩家弃牌获胜，无需亮牌</p>';
+    const result = showdown ? `<strong class="best-hand-desc">${esc(winner.desc || '摊牌获胜')}</strong><div class="winner-hand-layout">${publicCards}</div>` : '<p class="fold-result">其余玩家弃牌获胜，无需亮牌</p>';
     return `<article class="winner-result"><div class="winner-title"><b>${esc(winner.name)}</b><span>+${number(winner.win)} 分</span></div>${pools}${result}</article>`;
-  }).join('') : '');
+  }).join('') + (details.some(w => w.reason === 'showdown') ? `<section class="showdown-comparison"><h3>比牌手牌</h3>${(state.revealed || []).map(player => `<div class="comparison-player"><div><b>${esc(player.name)}</b><span>${esc(player.desc || '')}</span></div><div class="comparison-cards">${renderCards((player.cards || []).slice(0, 2), true)}</div></div>`).join('')}</section>` : '') : '';
+  if (['showdown','settlement'].includes(state.phase) && state.voluntaryReveals?.length) {
+    $('winner-panel').innerHTML += `<section class="showdown-comparison"><h3>弃牌后自愿亮牌</h3>${state.voluntaryReveals.map(player => `<div class="comparison-player"><b>${esc(player.name)}</b><div class="comparison-cards">${renderCards(player.cards, true)}</div></div>`).join('')}</section>`;
+  }
+  if ($('table-detail-dialog').open) $('result-detail-copy').innerHTML = $('winner-panel').innerHTML;
 }
 function render() {
+  if (allInIntent && allInIntent.key !== allInKey()) closeAllIn();
   if (!state) return;
   const s = state; const revealing = s.phase === 'showdown' || s.phase === 'settlement';
   $('h-phase').textContent = `${s.handNo ? '第 ' + s.handNo + ' 局 · ' : ''}${PHASE_NAMES[s.phase] || s.phase}`;
@@ -420,7 +412,10 @@ function render() {
     el.dataset.seat = String(player.seat); el.dataset.visual = String(visual);
     el.className = `seat seat-${visual}${player.empty ? ' empty-seat' : ''}${player.folded ? ' folded' : ''}${s.toAct === player.seat ? ' active' : ''}${player.isYou ? ' self-seat' : ''}`;
     const allIn = !player.empty && player.allin && s.phase !== 'waiting';
-    el.classList.toggle('all-in', Boolean(allIn));
+    const winner = !player.empty && revealing && (s.winnerDetails || []).some(detail => detail.name === player.name);
+    // One frame effect at a time; retain the all-in text as action history.
+    el.classList.toggle('winner-seat', winner);
+    el.classList.toggle('all-in', Boolean(allIn && !winner));
     info.className = player.empty ? 'open-seat' : `seat-info${borrowable ? ' borrowable' : ''}`; cards.className = 'seat-cards';
     if (player.empty) {
       patchHTML(info, '<span>＋</span><small>虚位以待</small>'); renderCardGroup(cards); cards.classList.add('hidden');
@@ -431,7 +426,7 @@ function render() {
       renderCardGroup(cards, visibleCards, true, cardCount && !visibleCards.length ? cardCount : 0);
       cards.classList.toggle('hidden', !cardCount);
       const badges = (player.isDealer ? '<span class="badge badge-d" title="庄家">D</span>' : '') + (player.isSB ? '<span class="badge badge-sb" title="小盲">SB</span>' : '') + (player.isBB ? '<span class="badge badge-bb" title="大盲">BB</span>' : '');
-      const status = s.mode === 'tournament' && player.tournamentRank !== null && player.tournamentRank !== undefined ? `第 ${player.tournamentRank} 名 · ${s.tournament?.status === 'running' ? '出局观战' : '比赛结束'}` : player.departed ? '已离桌' : !player.connected ? '断线保留' : player.folded ? '已弃牌' : player.allin ? '已全下' : s.toAct === player.seat ? '思考中' : '已入座';
+      const status = player.preparationRequired ? (player.ready ? '已准备' : '未准备') : s.mode === 'tournament' && player.tournamentRank !== null && player.tournamentRank !== undefined ? `第 ${player.tournamentRank} 名 · ${s.tournament?.status === 'running' ? '出局观战' : '比赛结束'}` : player.departed ? '已离桌' : !player.connected ? '断线保留' : player.folded ? '已弃牌' : player.allin ? '已全下' : s.toAct === player.seat ? '思考中' : '已入座';
       const lastAction = player.lastAction && (revealing || player.lastAction.phase === s.phase) ? player.lastAction : null;
       const lastRaise = player.lastRaise && (revealing || player.lastRaise.phase === s.phase) ? player.lastRaise : null;
       const action = lastAction ? `${player.departed || !player.connected ? status + ' · ' : ''}${actionLabel(lastAction)}` : status;
@@ -456,6 +451,20 @@ function render() {
   $('my-hand').classList.toggle('hidden', !ownCards); renderCardGroup($('my-cards'), ownCards || []);
   $('hand-status').textContent = me?.folded ? '本局已弃牌' : revealing ? '本局已结束' : me?.allin ? '已全下，等待摊牌' : s.toAct === mySeat ? '现在轮到你' : '等待其他好友行动';
   $('my-hand').classList.toggle('folded-hand', Boolean(me?.folded));
+  $('my-hand').classList.toggle('can-show-cards', Boolean(me?.canShowCards));
+  if (me?.canShowCards) $('hand-status').textContent = '点手牌亮出 / 收起';
+  const shown = me?.shownCardIndices || [];
+  $('my-cards').querySelectorAll('.pcard').forEach((card, index) => {
+    const enabled = Boolean(me?.canShowCards);
+    card.classList.toggle('shown-card', enabled && shown.includes(index));
+    card.setAttribute('role', enabled ? 'button' : 'img');
+    card.setAttribute('tabindex', enabled ? '0' : '-1');
+    card.setAttribute('aria-pressed', String(enabled && shown.includes(index)));
+    card.setAttribute('aria-label', `${ownCards?.[index] || ''}${enabled ? (shown.includes(index) ? '，已亮出，点击收起' : '，未亮出，点击亮牌') : ''}`);
+    const toggle = () => { if (state && self()?.canShowCards && connected()) send({type:'show-cards',handNo:state.handNo,index}); };
+    card.onclick = enabled ? toggle : null;
+    card.onkeydown = enabled ? event => { if (['Enter',' '].includes(event.key)) {event.preventDefault();toggle();} } : null;
+  });
   $('score-date').textContent = s.scoreDate || beijingDate();
   $('daily-scores').innerHTML = s.players.filter(p => !p.empty).map(p => `<div class="daily-row"><span>${esc(p.name)}${p.isYou ? '<small>我</small>' : ''}</span><b class="${(p.daily?.net || 0) >= 0 ? 'up' : 'down'}">${signed(p.daily?.net || 0)}</b></div>`).join('') || '<p class="score-note">好友入座后显示成绩。</p>';
   $('spectator-count').textContent = s.spectators?.length ? `${s.spectators.length} 位观战` : '实时记录'; renderBetDetails(); renderActions(); updateCountdowns();
@@ -463,6 +472,7 @@ function render() {
 function renderActions() {
   if (!state) return;
   renderNextConfirmation();
+  renderPreparation();
   const s = state; const me = self(); const myTurn = !spectating && me && me.inHand && !me.folded && !me.allin && !me.departed && s.toAct === mySeat;
   $('player-dock').classList.toggle('has-actions', Boolean(myTurn));
   $('player-dock').classList.toggle('has-rebuy', Boolean(me?.canRebuy));
@@ -488,6 +498,19 @@ function renderActions() {
   $('hand-status').textContent = actionPending ? '操作已发送…' : !connected() ? '正在恢复连接…' : '现在轮到你';
 }
 function nextSeats() { return (state?.players || []).filter(p => !p.empty && p.nextRequired); }
+function renderPreparation() {
+  const waiting = state?.phase === 'waiting' && ['cash','tournament'].includes(state.room);
+  const me = self(); const required = (state?.players || []).filter(p => p.preparationRequired);
+  $('prepare-bar').classList.toggle('hidden', !waiting);
+  $('prepare-progress').textContent = `已准备 ${required.filter(p => p.ready).length} / ${required.length}`;
+  $('prepare-waiting').textContent = required.length < 2 ? '至少两位玩家，全员准备后开局' : `等待：${required.filter(p => !p.ready || !p.connected).map(p => p.name).join('、') || '全员已准备，即将开局'}`;
+  $('prepare-hand').classList.toggle('hidden', !me?.preparationRequired);
+  $('prepare-hand').disabled = !connected() || me?.ready || Boolean(state?.persistenceError);
+  $('prepare-hand').textContent = me?.ready ? '已准备 · 等待好友' : '准备';
+}
+$('prepare-hand').onclick = () => {
+  if (state?.phase === 'waiting' && self()?.preparationRequired && !self().ready && connected()) send({type:'ready',handNo:state.handNo});
+};
 function renderNextConfirmation() {
   const settling = state?.phase === 'settlement' && (!state.tournament || state.tournament.status === 'running');
   const me = self(); const required = nextSeats(); const pending = required.filter(p => !p.nextConfirmed);
@@ -534,12 +557,38 @@ function updateCountdowns() {
   $('page-status').textContent = playingMe ? `轮到你${s.actionEndsAt ? ' · ' + secondsUntil(s.actionEndsAt) + ' 秒' : ''}` : MOBILE_PAGES[mobilePage].hint;
   const latestRaise = ['preflop', 'flop', 'turn', 'river'].includes(s.phase) && s.lastRaise?.phase === s.phase && Number.isFinite(s.lastRaise.increment) && s.lastRaise.increment > 0 ? s.lastRaise : null;
   $('table-notice').classList.toggle('has-raise', Boolean(latestRaise));
-  $('table-notice').textContent = s.tournament && s.tournament.status !== 'running' ? '比赛结束，名次已保存。右上角投票退出可恢复日常模式。' : s.tournament && !me?.inHand && (!me || me.tournamentRank != null) ? '本场只能观战 · 比赛分数不计入日常成绩' : latestRaise ? `最近加注：${latestRaise.name} ${latestRaise.allin ? '全下加注' : '加注'} +${number(latestRaise.increment)} · 本轮至 ${number(latestRaise.to)}` : me?.canRebuy ? '分数归零？点击「补充 1000 分」，继续好局。' : s.phase === 'settlement' ? '本局结果保留，所有在桌玩家确认后开始下一局。' : spectating ? '你的角色已保留，下一局开始时自动入座。' : s.phase === 'waiting' ? (s.startAt ? '好友已齐，准备发牌。' : '两位有分数且在线的好友入座后自动开始。') : `盲注 ${number(s.sb)} / ${number(s.bb)} · 纯游戏分数`;
+  $('table-notice').textContent = s.tournament && s.tournament.status !== 'running' ? '比赛结束，名次已保存。右上角投票退出可恢复日常模式。' : s.tournament && !me?.inHand && (!me || me.tournamentRank != null) ? '本场只能观战 · 比赛分数不计入日常成绩' : latestRaise ? `最近加注：${latestRaise.name} ${latestRaise.allin ? '全下加注' : '加注'} +${number(latestRaise.increment)} · 本轮至 ${number(latestRaise.to)}` : me?.canRebuy ? '分数归零？点击「补充 1000 分」，继续好局。' : s.phase === 'settlement' ? '本局结果保留，所有在桌玩家确认后开始下一局。' : spectating ? '你的角色已保留，下一局开始时自动入座。' : s.phase === 'waiting' ? (s.startAt ? '好友已齐，准备发牌。' : ['cash','tournament'].includes(s.room) ? '所有在桌且有筹码的玩家点击准备后开局。' : '两位有分数且在线的好友入座后自动开始。') : `盲注 ${number(s.sb)} / ${number(s.bb)} · 纯游戏分数`;
 }
 setInterval(updateCountdowns, 250);
 $('a-amount').addEventListener('input', event => { $('a-amt-label').textContent = `加注到 ${number(event.target.value)}`; });
-function act(action, amount) {
+function allInKey() {
+  const me = self();
+  if (!state || !me || !connected() || actionPending || state.toAct !== mySeat || !me.inHand || me.folded || me.allin || !['preflop','flop','turn','river'].includes(state.phase)) return null;
+  return JSON.stringify([state.room, state.handNo, state.phase, state.toAct, state.actionEndsAt, state.currentBet, me.chips, me.bet, me.canRaise]);
+}
+function closeAllIn() {
+  allInIntent = null;
+  if ($('allin-dialog').open) $('allin-dialog').close();
+}
+$('allin-cancel').onclick = closeAllIn;
+$('allin-dialog').addEventListener('cancel', () => { allInIntent = null; });
+$('allin-confirm').onclick = () => {
+  const intent = allInIntent;
+  const valid = intent && intent.key === allInKey() && (!state.actionEndsAt || secondsUntil(state.actionEndsAt) > 0);
+  closeAllIn();
+  if (valid) act(intent.action, intent.amount, true);
+};
+function act(action, amount, confirmed = false) {
   const me = self(); if (!me || state.toAct !== mySeat || me.folded || me.allin || !me.inHand || actionPending) return;
+  const fullStack = action === 'raise' ? amount >= me.bet + me.chips : action === 'call' && state.currentBet - me.bet >= me.chips;
+  if (fullStack && !confirmed) {
+    const key = allInKey(); if (!key || (action === 'raise' && me.canRaise === false)) return;
+    allInIntent = { key, action, amount };
+    $('allin-description').textContent = `将投入剩余全部 ${number(me.chips)} 分，本轮总下注 ${number(me.bet + me.chips)} 分。确定全下吗？`;
+    if (!$('allin-dialog').open) $('allin-dialog').showModal();
+    $('allin-cancel').focus();
+    return;
+  }
   if (send({ type: 'act', action, ...(amount === undefined ? {} : { amount }) })) { actionPending = true; renderActions(); }
 }
 $('a-fold').onclick = () => act('fold'); $('a-check').onclick = () => act('check'); $('a-call').onclick = () => act('call');
@@ -581,6 +630,17 @@ async function loadScores(date) {
     $('score-summary').innerHTML = ''; $('hist-list').innerHTML = '<div class="empty-tip">成绩暂时未能加载，请切换日期或稍后重新打开。</div>';
   }
 }
+function renderHistoryHands(event, filter) {
+  const participants = (event.entries || []).filter(p => !filter || p.name === filter);
+  return `<section class="history-hands" aria-label="本局玩家手牌"><h4>玩家手牌</h4>${participants.map(p => {
+    const shown = !p.folded && (event.revealed || []).find(row => row.name === p.name);
+    const cards = shown?.cards?.length === 2 ? shown.cards : [null, null];
+    const wonPot = (event.winners || []).some(w => w.name === p.name && w.win > 0);
+    const outcome = p.change > 0 ? 'win' : p.change < 0 ? 'loss' : 'even';
+    const crown = wonPot ? '<svg class="history-crown" viewBox="0 0 24 24" role="img" aria-label="底池赢家"><path d="M3 6l5 4 4-7 4 7 5-4-2 13H5z"/><path d="M5 22h14"/></svg>' : '';
+    return `<div class="history-hand-row outcome-${outcome}${wonPot ? ' pot-winner' : ''}"><div class="history-player-name">${crown}<b>${esc(p.name)}</b></div><div class="history-hole-cards">${renderCards(cards, true)}</div><div class="history-outcome"><span>${p.change > 0 ? '赢' : p.change < 0 ? '输' : '持平'}</span><strong>${signed(p.change)}<small>分</small></strong></div><div class="history-hand-note">${shown ? esc(shown.desc || '已摊牌') : p.folded ? '弃牌 · 未公开' : '未公开或历史未留存'}${p.departed ? ' · 已离桌' : ''}${wonPot && p.change <= 0 ? ' · 赢得部分底池' : ''}</div><div class="history-stakes"><span>投入 <b>${number(p.betTotal)}</b></span>${p.refund > 0 ? '<span>退回 <b>' + number(p.refund) + '</b></span>' : ''}<span>剩余 <b>${number(p.chipsAfter)}</b></span></div></div>`;
+  }).join('')}</section>`;
+}
 function renderScores() {
   if (!scoreData) return;
   const filter = $('hist-player').value; const players = (scoreData.players || []).filter(p => !filter || p.name === filter);
@@ -590,7 +650,7 @@ function renderScores() {
     if (event.type === 'rebuy') return `<article class="hrec rebuy-record"><div class="record-top"><strong>补分 · ${esc(event.name)}</strong><time>${esc(timeLabel(event.time))}</time></div><p>补分 +${number(event.amount)} 分 <span>单独记录，不计净变化</span></p></article>`;
     const handId = String(event.id || `${event.day || scoreData.date || ''}:${event.handNo}`);
     const actions = Array.isArray(event.actions) ? `<details class="hand-actions" data-hand-id="${esc(handId)}"${historyActionOpen.has(handId) ? ' open' : ''}><summary>下注动作 · ${number(event.actions.filter(row => !filter || row.name === filter).length)} 次</summary><div class="hand-action-list">${renderActionGroups(event.actions, filter)}</div></details>` : '<p class="bet-note">此历史对局未保存下注动作。</p>';
-    return `<article class="hrec"><div class="record-top"><strong>第 ${number(event.handNo)} 局</strong><time>${esc(timeLabel(event.time))}</time></div><div class="history-board">${renderCards(event.board || [], true)}<span>底池 ${number(event.pot)}</span></div><div class="winners">胜出 · ${(event.winners || []).map(p => `${esc(p.name)} +${number(p.win)}`).join('、')}</div><div class="entries">${(event.entries || []).map(p => `<div><span>${esc(p.name)}${p.folded ? '<small>弃牌</small>' : ''}${p.departed ? '<small>已离桌</small>' : ''}</span><b class="${p.change >= 0 ? 'up' : 'down'}">${signed(p.change)}</b><span class="entry-detail">投入 ${number(p.betTotal)}${p.refund > 0 ? ' · 退回 ' + number(p.refund) : ''} · 余 ${number(p.chipsAfter)}</span></div>`).join('')}</div>${actions}</article>`;
+    return `<article class="hrec"><div class="record-top"><strong>第 ${number(event.handNo)} 局</strong><time>${esc(timeLabel(event.time))}</time></div><div class="result-card-label">公牌${event.board?.length ? '' : ' · 本局未发出'}</div><div class="history-board">${renderCards(event.board || [], true)}<span>底池 ${number(event.pot)}</span></div><div class="winners">胜出 · ${(event.winners || []).map(p => `${esc(p.name)} +${number(p.win)}`).join('、')}</div>${renderHistoryHands(event, filter)}${actions}</article>`;
   }).join('') || '<div class="empty-tip">暂无明细记录。</div>';
 }
 $('hist-list').addEventListener('toggle', event => {
@@ -663,7 +723,7 @@ function renderTournament() {
   patchHTML($('mode-ranks'), t ? tournamentRanks(t) : '<p class="score-note">当前为日常模式。右上角「锦标赛」可发起全员投票。</p>');
   const finished = Boolean(state?.room === 'tournament' && t && t.status !== 'running');
   $('tournament-finish').classList.toggle('hidden', !finished); $('mode-finish-confirm').classList.toggle('hidden', !finished);
-  if (finished) { const mine = t.players.find(p => p.name === myName); $('finish-summary').textContent = mine?.rank ? `比赛结束 · 你是第 ${mine.rank} 名` : '比赛结束 · 查看最终名次'; if (shownFinalTournament !== t.id) { shownFinalTournament = t.id; openMode(); } }
+  if (finished) { const mine = t.players.find(p => p.name === myName); $('finish-summary').textContent = mine?.rank ? `比赛结束 · 你是第 ${mine.rank} 名` : '比赛结束 · 查看最终名次'; }
   updateTournamentClock();
 }
 $('h-mode').onclick = () => { unlockAudio(); if (state?.room === 'cash') { openCash(); return; } if (state?.room === 'tournament') { openMode(); return; } if (state?.modeVote) openMode(); else send({ type: 'mode-propose' }); };
@@ -693,7 +753,7 @@ function handleModeKeys(event) {
     else if (!event.shiftKey && index === controls.length - 1) { event.preventDefault(); controls[0]?.focus(); }
   }
 }
-let shownFinalTournament = null;
+
 const notifiedLoans = new Set();
 function renderHall(rooms) {
   if (!rooms.length) return;
@@ -705,6 +765,7 @@ function renderHall(rooms) {
   }
 }
 function enterHall(message) {
+  closeAllIn();
   window.PokerAquarium?.leave();
   token = message.token; localStorage.setItem('poker_token', token); myName = message.name; mySeat = null; state = null;
   joining = awaitingRejoin = intentionalLeave = actionPending = rebuyPending = nextPending = false;
@@ -747,3 +808,29 @@ function handleCashKeys(event) {
   if (event.key === 'Tab') { const controls=[...$('cash-overlay').querySelectorAll('button,select,input')].filter(el=>!el.disabled&&el.getClientRects().length);const index=controls.indexOf(document.activeElement);if(event.shiftKey&&index<=0){event.preventDefault();controls.at(-1)?.focus();}else if(!event.shiftKey&&index===controls.length-1){event.preventDefault();controls[0]?.focus();} }
 }
 setMobilePage(0); updateSoundButton(); connect();
+
+// Fit the whole table into the space left by the hand and action dock.
+if (typeof ResizeObserver !== 'undefined') {
+  const wrap=document.querySelector('.table-wrap'),table=document.querySelector('.table-outer');
+  const fit=()=>{
+    if(!wrap.clientHeight||!wrap.clientWidth)return;
+    const heightFor=indices=>Math.max(120,...[...table.querySelectorAll('.seat')].filter(el=>indices.includes(Number(el.dataset.visual))).map(el=>el.scrollHeight+12));
+    const top=heightFor([2,3,4]),bottom=heightFor([0,1,5]),middle=Math.max(88,table.querySelector('.board-wrap').scrollHeight+10),height=top+middle+bottom+20;
+    const scale=Math.min(1,wrap.clientHeight/height);
+    table.style.height=height+'px';table.style.gridTemplateRows=`${top}px ${middle}px ${bottom}px`;
+    table.style.width=(wrap.clientWidth/scale)+'px';table.style.transform=`scale(${scale})`;
+  };
+  new ResizeObserver(fit).observe(wrap);
+  new MutationObserver(fit).observe(table,{subtree:true,childList:true,characterData:true});fit();
+  $('table-details').onclick=()=>{$('result-detail-copy').innerHTML=$('winner-panel').classList.contains('hidden')?'':$('winner-panel').innerHTML;$('bet-details').open=true;$('table-detail-dialog').showModal();};
+  $('table-detail-close').onclick=()=>$('table-detail-dialog').close();
+}
+
+
+$('hall-fairness').onclick = () => { if (!$('fairness-dialog').open) $('fairness-dialog').showModal(); };
+$('fairness-close').onclick = () => $('fairness-dialog').close();
+$('fairness-dialog').addEventListener('click', event => {
+  if (event.target !== $('fairness-dialog')) return;
+  const rect = $('fairness-dialog').getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) $('fairness-dialog').close();
+});

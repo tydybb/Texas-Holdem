@@ -84,7 +84,7 @@ wss.on('connection',ws=>{
     }
     if(m.type==='aquarium-control'||m.type==='aquarium-move') {
       if(!session.aquarium)return error('请先进入鱼缸');
-      try { if(m.type==='aquarium-control')aquarium.control(session.name,m.enabled);else aquarium.move(session.name,m.x,m.y);send(ws,aquarium.snapshot(session.name)); }
+      try { if(m.type==='aquarium-control')aquarium.control(session.name,m.enabled);else aquarium.move(session.name,m.x,m.y,m.target);send(ws,aquarium.snapshot(session.name)); }
       catch(e){error(e.message);}return;
     }
     if(m.type==='aquarium-feed') {

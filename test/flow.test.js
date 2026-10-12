@@ -1090,3 +1090,38 @@ test('a controlled main-pot tie and two distinct side-pot winners report exact f
   assert.equal(recorded.entries.reduce((sum, entry) => sum + entry.change, 0), 0);
   assert.deepEqual(recorded.winnerDetails, details);
 });
+
+
+test('folded player selectively reveals only their own cards at settlement and reveal resets next hand', async () => {
+  await withServer({env:{ACTION_TIMEOUT_MS:'10000'}}, async server => {
+    const a=await server.connect(names[0]), b=await server.connect(names[1]);
+    const first=await a.waitState(active); const actor=actorClient(first,[a,b]); const other=actor===a?b:a;
+    actor.send({type:'show-cards',handNo:1,index:0});
+    await actor.wait(m=>m.type==='error','reject premature reveal');
+    actor.send({type:'act',action:'fold'}); await settlement(actor,1); await settlement(other,1);
+    const own=player(actor.state,actor.name).cards;
+    assert.equal(player(other.state,actor.name).cards,null);
+    actor.send({type:'show-cards',handNo:0,index:0}); await actor.wait(m=>m.type==='error','reject stale reveal');
+    actor.send({type:'show-cards',handNo:1,index:2}); await actor.wait(m=>m.type==='error','reject invalid index');
+    other.send({type:'show-cards',handNo:1,index:0}); await other.wait(m=>m.type==='error','reject nonfolded player');
+    actor.send({type:'show-cards',handNo:1,index:1,name:other.name});
+    const single=await other.waitState(s=>s.voluntaryReveals?.length===1);
+    assert.deepEqual(player(single,actor.name).cards,[null,own[1]]);
+    assert.deepEqual(single.voluntaryReveals[0],{name:actor.name,cards:[null,own[1]]});
+    const observer=await server.connect(names[2]); await observer.waitState(s=>s.phase==='settlement');
+    assert.deepEqual(player(observer.state,actor.name).cards,[null,own[1]]);
+    actor.send({type:'show-cards',handNo:1,index:0});
+    const both=await other.waitState(s=>s.voluntaryReveals[0]?.cards.every(Boolean));
+    assert.deepEqual(player(both,actor.name).cards,own);
+    actor.send({type:'show-cards',handNo:1,index:1});
+    const hiddenOne=await other.waitState(s=>s.voluntaryReveals[0]?.cards[1]===null);
+    assert.deepEqual(player(hiddenOne,actor.name).cards,[own[0],null]);
+    actor.send({type:'show-cards',handNo:1,index:0});
+    const hiddenBoth=await other.waitState(s=>s.voluntaryReveals.length===0);
+    assert.equal(player(hiddenBoth,actor.name).cards,null);
+
+    a.send({type:'next',handNo:1});b.send({type:'next',handNo:1});
+    const next=await other.waitState(s=>s.handNo===2&&active(s));
+    assert.deepEqual(next.voluntaryReveals,[]);assert.equal(player(next,actor.name).cards,null);
+  });
+});

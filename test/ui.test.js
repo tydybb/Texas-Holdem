@@ -30,6 +30,8 @@ function browser(options = {}) {
     addEventListener(name, cb) { this.listeners[name] = cb; }
     setAttribute(name, value) { this[name] = value; }
     focus() { this.focused = true; document.activeElement = this; }
+    showModal() { this.open = true; }
+    close() { this.open = false; }
     click() { if (!this.disabled && this.onclick) return this.onclick(); }
   }
   const get = id => { if (!elements.has(id)) elements.set(id, new Element(id)); return elements.get(id); };
@@ -76,6 +78,10 @@ test('cash seat is an accessible loan entry and tournament finish requires expli
   vm.runInContext('seatNodes.get(1).info.click()',b.ctx);assert.equal(b.get('cash-overlay').classList.contains('hidden'),false);assert.equal(b.get('borrow-lender').value,'力文');
   b.get('cash-close').click();s.room='tournament';s.mode='tournament';s.phase='settlement';s.tournament={id:'final',status:'finished',level:1,target:{level:1,sb:10,bb:20},players:[{name:'宝哥',rank:1,chips:2000,status:'winner'}]};b.receive(s);
   assert.equal(b.get('mode-finish-confirm').classList.contains('hidden'),false);assert.match(b.get('mode-ranks').innerHTML,/冠军/);
+  assert.equal(b.get('mode-overlay').classList.contains('hidden'),true);
+  b.receive(s);assert.equal(b.get('mode-overlay').classList.contains('hidden'),true);
+  b.get('tournament-ranking').click();assert.equal(b.get('mode-overlay').classList.contains('hidden'),false);
+  b.get('mode-close').click();b.receive(s);assert.equal(b.get('mode-overlay').classList.contains('hidden'),true);
   assert.equal(b.sockets[0].sent.some(m=>m.type==='tournament-confirm'),false);
   b.get('mode-finish-confirm').click();assert.equal(b.sockets[0].sent.at(-1).type,'tournament-confirm');
 });
@@ -210,9 +216,10 @@ test('portrait resources take the server version from the HTML root', () => {
   assert.match(vm.runInContext('renderCard("K♦")', b.ctx), /D-K\.svg\?v=next%20build/);
 });
 
-test('court portraits render in public board, showdown seat, best five and history contexts', () => {
+test('court portraits render in public board, showdown seat, comparison and history contexts', () => {
   const b = browser(); seated(b); const s = state({ phase: 'settlement', toAct: null, board: ['J♣', 'Q♦', 'K♥'], winnerDetails: [{ name: '力文', win: 100, reason: 'showdown', desc: '一对', bestCards: ['Q♠', 'Q♦', 'K♥', 'J♣', '10♣'] }] });
   s.players[1] = { seat: 1, name: '力文', connected: true, chips: 1100, cardCount: 2, cards: ['Q♠', 'K♦'] };
+  s.revealed = [{name:'力文',cards:['Q♠','K♦'],desc:'一对'}];
   b.receive(s);
   const board = vm.runInContext('boardSlots.map(slot => slot.innerHTML).join("")', b.ctx);
   assert.match(board, /\/cards\/C-J\.svg/); assert.match(board, /\/cards\/D-Q\.svg/); assert.match(board, /\/cards\/H-K\.svg/);
@@ -344,7 +351,7 @@ test('log keeps the newest sixty entries', () => {
 test('short all-in does not reopen raise rights but full-stack call remains available', () => {
   const b = browser(); seated(b); const s = state({ currentBet: 1200 }); s.players[0].canRaise = false;
   b.receive(s); assert.equal(b.get('a-raise').disabled, true); assert.equal(b.get('a-allin').disabled, false);
-  b.get('a-allin').click(); assert.equal(b.sockets[0].sent.at(-1).action, 'call');
+  b.get('a-allin').click(); assert.equal(b.get('allin-dialog').open, true); b.get('allin-confirm').click(); assert.equal(b.sockets[0].sent.at(-1).action, 'call');
 });
 
 test('canRaise false disables aggressive all-in and raise above the current bet', () => {
@@ -549,13 +556,13 @@ test('explicit raise increment logs play one chips sound each and rendering neve
   assert.deepEqual(played, ['chips', 'chips', 'chips']);
 });
 
-test('showdown presents each winner, strongest hand and exactly their best five cards', () => {
+test('showdown presents winners and board without a best-five strip', () => {
   const b = browser(); seated(b);
   b.receive(state({ phase: 'settlement', toAct: null, board: ['A♥', 'K♥', 'Q♥', 'J♥', '10♥'], winnerDetails: [{ name: '力文', win: 200, reason: 'showdown', desc: '同花顺', bestCards: ['A♥', 'K♥', 'Q♥', 'J♥', '10♥'], poolNames: ['主池'] }, { name: '宝哥', win: 120, reason: 'showdown', desc: '三条', bestCards: ['9♠', '9♥', '9♦', 'K♣', 'Q♦'], poolNames: ['边池 1', '边池 2'] }] }));
   const panel = b.get('winner-panel'); assert.equal(panel.classList.contains('hidden'), false);
   assert.match(panel.innerHTML, /力文/); assert.match(panel.innerHTML, /同花顺/); assert.match(panel.innerHTML, /边池 1.*边池 2/);
-  assert.equal(panel.querySelectorAll('.pcard').length, 20);
-  assert.match(panel.innerHTML, /aria-label="A♥"/); assert.match(panel.innerHTML, /aria-label="Q♦"/);
+  assert.equal(panel.querySelectorAll('.pcard').length, 10);
+  assert.match(panel.innerHTML, /aria-label="A♥"/); assert.doesNotMatch(panel.innerHTML, /aria-label="Q♦"/);
   assert.doesNotMatch(panel.innerHTML, /aria-label="A♠"/);
 });
 
@@ -567,7 +574,7 @@ test('each showdown winner shows the whole board with only their own contributin
   assert.equal(results.length, 2);
   const selected = [];
   for (const result of results) {
-    assert.match(result, /公共牌（本牌型）/); assert.match(result, /最佳五张/);
+    assert.match(result, /公共牌（本牌型）/); assert.doesNotMatch(result, /最佳五张/);
     const cards = [...result.matchAll(/class="winner-board-card([^\"]*)" data-card="([^\"]+)"/g)];
     assert.deepEqual(cards.map(match => match[2]), board);
     selected.push(cards.filter(match => match[1].includes('winning-card')).map(match => match[2]));
@@ -658,12 +665,13 @@ test('native betting details preserve expansion and filter across render, pages 
   detail.open = true; b.get('bet-player').value = '宝哥'; b.receive(next); assert.equal(detail.open, true); assert.equal(b.get('bet-player').value, '宝哥');
 });
 
-test('betting details are a native game-scroll disclosure after the winner results', () => {
+test('betting details live in an explicit dialog outside the fixed table', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.match(html, /<details id="bet-details"/); assert.match(html, /<summary id="bet-summary"/);
   assert.match(html, /<select id="bet-player"/);
   assert.ok(html.indexOf('id="winner-panel"') < html.indexOf('id="bet-details"'));
-  assert.ok(html.indexOf('id="bet-details"') < html.indexOf('id="player-dock"'));
+  assert.ok(html.indexOf('id="table-detail-dialog"') < html.indexOf('id="bet-details"'));
+  assert.ok(html.indexOf('id="player-dock"') < html.indexOf('id="bet-details"'));
 });
 
 test('historical betting actions use the role filter and leave legacy records clearly marked', () => {
@@ -702,7 +710,7 @@ test('settlement labels the refunded hand total as net investment while the ledg
   assert.match(b.get('bet-list').innerHTML, /实际投入 \+290/);
   const data = { players: [], events: [{ type: 'hand', id: 'refund', handNo: 1, entries: [{ name: '宝哥', betTotal: 300, refund: 200 }], actions: s.actions }] };
   vm.runInContext(`scoreData=${JSON.stringify(data)}; renderScores()`, b.ctx);
-  assert.match(b.get('hist-list').innerHTML, /投入 300 · 退回 200/);
+  assert.match(b.get('hist-list').innerHTML, /投入 <b>300<\/b>.*退回 <b>200<\/b>/);
 });
 
 test('a completed hand returning to waiting clears betting expansion and role once even without a new hand number', () => {
@@ -791,52 +799,74 @@ function shortGameViewport(b) {
   b.get('winner-panel').rect = { top: 580, bottom: 750, height: 170 };
 }
 
-test('settlement targets the first winner result instead of spending space on the panel heading', () => {
-  const b = browser({ width: 844, height: 390 }); seated(b); b.receive(state({ toAct: 1 })); shortGameViewport(b);
-  b.get('page-next').click(); b.receive(resultState());
-  b.get('winner-panel').querySelector('.winner-result').rect = { top: 640, bottom: 760, height: 120 };
-  b.get('page-prev').click(); assert.equal(b.get('game-scroll').scrollTop, 520, 'compact result aligns without spending eight pixels on empty inset');
-  b.get('game-scroll').scrollTop = 20; b.receive(resultState()); assert.equal(b.get('game-scroll').scrollTop, 20);
+test('settlement and repeated updates keep the fixed table at zero scroll',()=>{
+ const b=browser({width:320});seated(b);b.receive(state());shortGameViewport(b);b.receive(resultState());assert.equal(b.get('game-scroll').scrollTop,0);
+ b.get('game-scroll').scrollTop=20;b.receive(resultState());assert.equal(b.get('game-scroll').scrollTop,0);
+ assert.match(b.get('table-details').textContent,/赢家/);b.receive(state({handNo:2}));assert.equal(b.get('game-scroll').scrollTop,0);assert.equal(b.get('table-details').textContent,'下注与结算明细');
+});
+test('rejoining settlement leaves both desktop and mobile table unscrolled',()=>{
+ for(const width of [320,1440]){const b=browser({width,token:'resume'});b.open();b.receive({type:'joined',token:'resume',name:'宝哥',seat:0});shortGameViewport(b);b.receive(resultState());assert.equal(b.get('game-scroll').scrollTop,0);}
 });
 
-test('first settlement scrolls only the game content to results once and next hand restores table top', () => {
-  const b = browser({ width: 320 }); seated(b); b.receive(state()); shortGameViewport(b);
-  b.receive(resultState()); assert.ok(b.get('game-scroll').scrollTop >= 440);
-  b.get('game-scroll').scrollTop = 30; b.receive(resultState()); vm.runInContext('render();', b.ctx);
-  assert.equal(b.get('game-scroll').scrollTop, 30);
-  b.receive(state({ handNo: 2 })); assert.equal(b.get('game-scroll').scrollTop, 0);
-  b.get('game-scroll').scrollTop = 12; b.receive(state({ handNo: 2 })); assert.equal(b.get('game-scroll').scrollTop, 12);
+
+test('all-in requires confirmation, cancel sends nothing and stale turn cannot confirm', () => {
+  const b=browser(); seated(b); const s=state(); b.receive(s);
+  const actions=()=>b.sockets[0].sent.filter(m=>m.type==='act');
+  b.get('a-allin').click(); assert.equal(actions().length,0); assert.equal(b.get('allin-dialog').open,true);
+  b.get('allin-cancel').click(); assert.equal(actions().length,0); assert.equal(b.get('allin-dialog').open,false);
+  b.get('a-allin').click(); b.receive({...s,toAct:1}); b.get('allin-confirm').click(); assert.equal(actions().length,0);
+  b.receive(s); b.get('a-allin').click(); b.get('allin-confirm').click(); b.get('allin-confirm').click();
+  assert.equal(actions().length,1); assert.equal(actions()[0].amount,1010);
+});
+test('full stack raise, Escape and disconnect respect all-in confirmation', () => {
+  const b=browser(); seated(b); b.receive(state()); b.get('a-amount').value=1010;
+  b.get('a-raise').click(); assert.equal(b.get('allin-dialog').open,true);
+  b.get('allin-dialog').listeners.cancel(); b.get('allin-dialog').close(); b.get('allin-confirm').click();
+  assert.equal(b.sockets[0].sent.some(m=>m.type==='act'),false);
+  b.get('a-allin').click(); b.sockets[0].close(); assert.equal(b.get('allin-dialog').open,false);
+});
+test('winner frame replaces all-in frame for all winners and clears next hand', () => {
+  const b=browser(); seated(b); const s=state();
+  s.players[0].allin=true; s.players[1]={...s.players[0],seat:1,name:'力文',isYou:false};
+  b.receive(s); const classes=i=>vm.runInContext(`seatNodes.get(${i}).el.className`,b.ctx);
+  assert.match(classes(0),/all-in/);
+  s.phase='settlement';s.winnerDetails=[{name:'宝哥',win:100,reason:'fold'},{name:'力文',win:100,reason:'showdown',bestCards:[]}];
+  b.receive(s);
+  for(const i of [0,1]) {assert.match(classes(i),/winner-seat/); assert.doesNotMatch(classes(i),/all-in/);}
+  s.handNo++;s.phase='preflop';s.players[0].allin=false;s.players[1].allin=false;b.receive(s);
+  for(const i of [0,1]) assert.doesNotMatch(classes(i),/winner-seat|all-in/);
 });
 
-test('a new hand on a hidden game page defers table reset until it becomes visible', () => {
-  const b = browser({ width: 844 }); seated(b); b.receive(state({ toAct: 1 })); shortGameViewport(b);
-  b.receive(resultState()); assert.ok(b.get('game-scroll').scrollTop >= 440);
-  b.get('page-next').click(); const resultScroll = b.get('game-scroll').scrollTop;
-  // display:none containers ignore scrollTop writes in the real browser.
-  b.get('game-scroll').scrollTop = 0; assert.equal(b.get('game-scroll').scrollTop, resultScroll);
-  b.receive(state({ handNo: 2, toAct: 1 }));
-  assert.equal(b.get('app').dataset.page, 'scores'); assert.equal(b.get('game-scroll').scrollTop, resultScroll);
-  b.receive(state({ handNo: 2, toAct: 0 }));
-  assert.equal(b.get('app').dataset.page, 'game'); assert.equal(b.get('game-scroll').scrollTop, 0);
-  b.get('game-scroll').scrollTop = 42; b.receive(state({ handNo: 2, toAct: 0 }));
-  assert.equal(b.get('game-scroll').scrollTop, 42);
-  b.get('page-next').click(); b.receive(state({ handNo: 3, toAct: 1 })); b.get('page-prev').click();
-  assert.equal(b.get('game-scroll').scrollTop, 0);
+test('comparison shows both hole cards of every revealed player, including losing players', () => {
+  const b=browser(); seated(b);
+  const revealed=[{name:'力文',cards:['A♠','A♥'],desc:'一对 A'},{name:'宝哥',cards:['K♠','Q♥'],desc:'高牌 K'}];
+  b.receive(state({phase:'settlement',toAct:null,board:['2♠','3♥','7♣','8♦','10♠'],revealed,winnerDetails:[{name:'力文',win:40,reason:'showdown',desc:'一对 A',bestCards:[]}]}));
+  const html=b.get('winner-panel').innerHTML;
+  for(const card of revealed.flatMap(p=>p.cards)) assert.ok(html.includes(`aria-label="${card}"`));
+  assert.match(html,/高牌 K/); assert.equal((html.match(/class="comparison-player"/g)||[]).length,2);
+  assert.doesNotMatch(html,/最佳五张|best-hand-cards/);
+  b.receive(state({phase:'settlement',revealed,winnerDetails:[{name:'力文',win:30,reason:'fold'}]}));
+  assert.doesNotMatch(b.get('winner-panel').innerHTML,/comparison-player|aria-label="A♠"/);
 });
 
-test('result auto scroll waits for the game page and respects an open detail dialog', async () => {
-  const b = browser(); seated(b); b.receive(state({ toAct: 1 })); shortGameViewport(b); b.get('page-next').click();
-  b.receive(resultState()); assert.equal(b.get('app').dataset.page, 'scores'); assert.equal(b.get('game-scroll').scrollTop, 0);
-  b.get('page-prev').click(); assert.ok(b.get('game-scroll').scrollTop >= 440);
-  b.receive(state({ handNo: 2, toAct: 1 })); b.get('game-scroll').scrollTop = 0; await b.get('h-history').click();
-  b.receive({ ...resultState(), handNo: 2 }); assert.equal(b.get('hist-overlay').classList.contains('hidden'), false); assert.equal(b.get('game-scroll').scrollTop, 0);
-  b.get('hist-close').click(); assert.ok(b.get('game-scroll').scrollTop >= 440);
+test('voluntary single-card reveal keeps the other card hidden in seat and details', () => {
+  const b=browser();seated(b);const s=state({phase:'settlement',toAct:null,winnerDetails:[{name:'宝哥',win:30,reason:'fold'}],voluntaryReveals:[{name:'力文',cards:[null,'K♥']}]});
+  s.players[1]={...s.players[0],seat:1,name:'力文',isYou:false,folded:true,cards:[null,'K♥']};
+  s.players[0].folded=true;s.players[0].canShowCards=true;s.players[0].shownCardIndices=[0];
+  b.receive(s);const cards=b.get('my-cards').querySelectorAll('.pcard');assert.equal(cards[0].classList.contains('shown-card'),true);assert.equal(cards[1].classList.contains('shown-card'),false);
+  cards[1].click();assert.equal(b.sockets[0].sent.at(-1).type,'show-cards');assert.equal(b.sockets[0].sent.at(-1).index,1);cards[0].click();assert.equal(b.sockets[0].sent.at(-1).index,0);
+  const html=b.get('winner-panel').innerHTML;assert.match(html,/弃牌后自愿亮牌/);assert.match(html,/aria-label="K♥"/);assert.doesNotMatch(html,/null/);
+  b.receive(s);assert.equal((b.get('winner-panel').innerHTML.match(/弃牌后自愿亮牌/g)||[]).length,1);
 });
 
-test('a settlement rejoin and desktop both reveal results inside the fixed game viewport', () => {
-  const b = browser({ token: 'resume' }); b.open(); b.receive({ type: 'joined', token: 'resume', name: '宝哥', seat: 0 }); shortGameViewport(b);
-  b.receive(resultState()); assert.ok(b.get('game-scroll').scrollTop >= 440);
-  b.get('game-scroll').scrollTop = 0; b.sockets[0].close(); b.advance(1000); b.open(); b.receive({ type: 'joined', token: 'resume', name: '宝哥', seat: 0 });
-  b.receive(resultState()); assert.ok(b.get('game-scroll').scrollTop >= 440);
-  const desktop = browser({ width: 1440 }); seated(desktop); shortGameViewport(desktop); desktop.receive(resultState()); assert.ok(desktop.get('game-scroll').scrollTop >= 440);
+test('daily history pairs revealed hands with players and never uses folded or private entry cards',()=>{
+ const b=browser();
+ vm.runInContext(`scoreData={players:[],events:[{type:'hand',handNo:1,board:['2♠','3♥','4♣'],entries:[{name:'宝哥',folded:false,change:10},{name:'力文',folded:true,change:-10,cards:['K♠','K♥']}],revealed:[{name:'宝哥',cards:['A♠','A♥'],desc:'一对 A'},{name:'力文',cards:['K♠','K♥'],desc:'一对 K'}]}]};renderScores()`,b.ctx);
+ const html=b.get('hist-list').innerHTML;assert.match(html,/公牌/);assert.match(html,/aria-label="2♠"/);assert.match(html,/aria-label="A♠"/);assert.match(html,/aria-label="A♥"/);assert.match(html,/弃牌 · 未公开/);assert.doesNotMatch(html,/K♠|一对 K/);
+ b.get('hist-player').value='力文';vm.runInContext('renderScores()',b.ctx);assert.doesNotMatch(b.get('hist-list').innerHTML,/aria-label="A♠"/);
+});
+
+test('daily result cards distinguish pot winners from net profit and preserve investment details',()=>{
+ const b=browser();vm.runInContext(`scoreData={players:[],events:[{type:'hand',handNo:1,board:[],winners:[{name:'宝哥',win:20},{name:'力文',win:200}],entries:[{name:'宝哥',change:-80,betTotal:100,chipsAfter:920},{name:'力文',change:180,betTotal:20,chipsAfter:1180},{name:'飞哥',change:0,betTotal:10,refund:10,chipsAfter:1000}]}]};renderScores()`,b.ctx);
+ const html=b.get('hist-list').innerHTML;assert.match(html,/outcome-loss pot-winner/);assert.match(html,/赢得部分底池/);assert.match(html,/outcome-win pot-winner/);assert.match(html,/outcome-even/);assert.match(html,/剩余 <b>920/);assert.match(html,/投入 <b>20/);assert.match(html,/退回 <b>10/);assert.doesNotMatch(html,/class="entries"/);
 });
