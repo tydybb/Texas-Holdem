@@ -2628,6 +2628,79 @@ input[type=range] {
 }
 
 
-.felt-directions { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; fill:none; stroke:#dbc581; stroke-opacity:.25; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.felt-directions { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; fill:none; stroke:#dbc581; stroke-opacity:.13; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 
 .adaptive-seats .empty-seat { display:none; }
+
+/* Table presentation scales with the fitted stage. */
+@media(min-width:961px){#app .workspace{max-width:none;width:100%}}
+.action-float{position:absolute;z-index:20;left:50%;top:10px;pointer-events:none;white-space:nowrap;font-size:22px;font-weight:900;letter-spacing:1px;color:#fff0bb;padding:5px 12px;border-radius:20px;background:linear-gradient(135deg,#625025e8,#17241de8);border:1px solid #ecd79888;text-shadow:0 2px 4px #0008;box-shadow:0 3px 18px #e9bf5333;animation:actionRise 1.1s cubic-bezier(.18,.75,.2,1) both}
+.action-float-allin{color:#fff4df;border-color:#ffc287;background:linear-gradient(135deg,#a94c1bf2,#582916f2);box-shadow:0 0 22px #ff952866;font-size:26px}
+@keyframes actionRise{0%{opacity:0;transform:translate(-50%,8px) scale(.65)}20%{opacity:1;transform:translate(-50%,-8px) scale(1.08)}65%{opacity:1;transform:translate(-50%,-19px) scale(1)}100%{opacity:0;transform:translate(-50%,-32px) scale(1)}}
+#app .turn-transition .seat.active{animation:none;box-shadow:none}
+#app .turn-transition .seat.active .seat-info{box-shadow:none;border-color:#65806366}
+.showdown-title{position:absolute;z-index:30;left:50%;top:50%;pointer-events:none;font-size:64px;font-weight:950;letter-spacing:12px;color:#fff0b5;text-shadow:0 3px 0 #776033,0 0 25px #e8c36c99;animation:showdownPop .9s cubic-bezier(.15,.8,.25,1) both}
+@keyframes showdownPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.15)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.18)}}
+#app .reveal-pending .seat:not(.self-seat) .seat-cards{visibility:hidden}
+#app .reveal-pending .winner-seat,#app .reveal-pending .winner-seat .seat-info{animation:none;box-shadow:none}
+@media(prefers-reduced-motion:reduce){.action-float,.showdown-title{animation:none}}
+
+#app .turn-transition .seat.active .seat-turn-clock{visibility:hidden}
+#app .reveal-pending .winner-seat .seat-info{border-color:#65806366}
+
+
+.action-float-down{top:auto;bottom:12px;animation-name:actionDrop}
+@keyframes actionDrop{0%{opacity:0;transform:translate(-50%,-8px) scale(.65)}20%{opacity:1;transform:translate(-50%,8px) scale(1.08)}65%{opacity:1;transform:translate(-50%,19px) scale(1)}100%{opacity:0;transform:translate(-50%,32px) scale(1)}}
+
+/* Keep desktop table geometry stable when action controls enter or leave. */
+@media(min-width:961px) and (min-height:601px){
+ #app .action-bar{min-height:112px;box-sizing:border-box}
+ #app .action-bar.hidden{display:block!important;visibility:hidden;pointer-events:none}
+}
+
+#app .seat{position:relative}
+.action-float-down{bottom:auto}
+
+
+.showdown-title{font-size:86px;letter-spacing:16px;color:#fff8cf;-webkit-text-stroke:1px #ffd96c;text-shadow:0 3px 0 #9f6727,0 0 12px #fff6c6,0 0 32px #ffc841,0 0 64px #ed9d2688;animation-name:showdownFlash}
+@keyframes showdownFlash{0%{opacity:0;transform:translate(-50%,-50%) scale(.12);filter:brightness(1)}32%{opacity:1;transform:translate(-50%,-50%) scale(1.15);filter:brightness(1.7)}62%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:brightness(1.15)}80%{opacity:1;filter:brightness(1.4)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.2);filter:brightness(1)}}
+.showdown-burst{position:absolute;inset:0;z-index:29;pointer-events:none;overflow:hidden;border-radius:inherit}
+.showdown-coin{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:15px;height:15px;border-radius:50%;border:2px solid #ffe998;background:radial-gradient(circle at 30% 25%,#fff1ac,#f3bd32 48%,#b57516);box-shadow:inset 0 0 0 1px #ac6e18,0 0 10px #ffca5b99;color:#98601a;font-size:10px;font-style:normal;animation:coinBurst .9s cubic-bezier(.12,.72,.3,1) both}
+@keyframes coinBurst{0%{opacity:0;transform:translate(-50%,-50%) scale(.15)}20%{opacity:1}72%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--coin-x)),calc(-50% + var(--coin-y))) rotate(var(--coin-spin)) scale(.7)}}
+@media(prefers-reduced-motion:reduce){.showdown-title,.showdown-coin{animation:none}}
+
+/* Reserve the action slot at every viewport, not just desktop. */
+#app .action-bar{min-height:112px;box-sizing:border-box}
+#app .action-bar.hidden{display:block!important;visibility:hidden;pointer-events:none}
+@media(max-height:500px) and (min-width:500px){#app .action-bar{min-height:145px}}
+.victory-title{position:absolute;left:50%;top:50%;z-index:31;transform:translate(-50%,-50%);width:88%;pointer-events:none;text-align:center;color:#fff0a8;font-weight:900;font-size:clamp(22px,3vw,36px);line-height:1.5;text-shadow:0 2px 3px #36270c,0 0 20px #ffd65c;background:radial-gradient(ellipse,#263524ef,transparent 72%);padding:15px 10px;animation:victoryPop 2.4s ease both}
+@keyframes victoryPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}15%,80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-55%) scale(1.04)}}
+
+#app .action-bar{height:128px;flex:none}
+@media(max-height:500px) and (min-width:500px){#app .action-bar{height:160px}}
+
+/* Fixed viewport slots: game state cannot resize the table's available area. */
+#app #game-page{position:relative}
+#app #tournament-strip{height:32px;min-height:32px;flex:0 0 32px;box-sizing:border-box}
+#app #tournament-strip.hidden{display:flex!important;visibility:hidden;pointer-events:none}
+#app .table-heading{height:32px;min-height:32px;flex:0 0 32px;overflow:hidden}
+#app #game-scroll{position:relative}
+#app #spec-banner{position:absolute;top:0;left:0;right:0;z-index:3;margin:0;padding:3px 6px;font-size:10px}
+#app #winner-panel{display:none!important}
+#app #next-waiting{position:absolute;bottom:0;left:0;right:145px;max-height:28px;overflow:auto;z-index:2}
+#app #table-details{height:28px;min-height:28px;flex:0 0 28px;box-sizing:border-box}
+#app #player-dock{position:relative;display:block!important;height:208px;min-height:208px;flex:0 0 208px;padding:0;box-sizing:border-box}
+#app #player-dock #my-hand{position:absolute!important;top:0;left:0;right:0;height:58px;display:flex!important;align-items:center;justify-content:center;box-sizing:border-box}
+#app #player-dock #my-hand.hidden{visibility:hidden}
+#app #player-dock #action-bar{position:absolute;top:58px;left:0;right:0;margin:0;height:128px}
+#app #player-dock #prepare-bar,#app #player-dock #next-bar,#app #player-dock #tournament-finish{position:absolute;top:70px;left:0;right:0;margin:0;min-height:40px;box-sizing:border-box}
+#app #player-dock #rebuy-bar{position:absolute;top:116px;left:0;right:0;margin:0;min-height:40px;box-sizing:border-box}
+#app #player-dock #table-notice{position:absolute;bottom:0;left:0;right:0;max-height:20px;overflow:auto;margin:0}
+@media(max-height:500px) and (min-width:500px){
+ #app #player-dock{height:auto;min-height:0;align-self:stretch;flex:none}
+ #app #player-dock #my-hand{height:50px}
+ #app #player-dock #action-bar{top:50px;height:145px;min-height:145px}
+ #app #player-dock #table-notice{display:none}
+}
+
+@media(max-height:500px) and (min-width:500px){#app #player-dock{grid-row:1 / span 2}#app #tournament-strip{grid-column:1}}

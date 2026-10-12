@@ -208,6 +208,7 @@ function connect() {
       case 'logged-out': resetSession(); break;
       case 'joined':
       case 'spectating':
+        window.PokerTableEffects?.reset();
         audioBaseline = awaitingRejoin;
         token = message.token; localStorage.setItem('poker_token', token);
         myName = message.name || chosenName || myName; spectating = message.type === 'spectating';
@@ -218,11 +219,12 @@ function connect() {
         setConnection('已连接', 'online'); if (state) render(); break;
       case 'state':
         {
+        const previousState = state;
         const animations = getAnimationPlan(state, message);
         playStateSounds(state, message);
         state = message; actionPending = rebuyPending = nextPending = false;
         if (Number.isFinite(message.serverTime)) serverOffset = message.serverTime - Date.now();
-        render(); animateNewCards(animations); syncGameScroll(); break;
+        render(); window.fitPokerTable?.(); animateNewCards(animations); window.PokerTableEffects?.update(previousState, message); syncGameScroll(); break;
         }
       case 'hole': renderCardGroup($('my-cards'), message.cards); break;
       case 'log': appendLog(message.text); playLogSound(message.text); break;
@@ -246,6 +248,7 @@ function connect() {
   socket.onerror = () => { if (socket === ws) setConnection('连接不稳定 · 正在恢复', 'offline'); };
 }
 function resetSession({ preserveStoredToken = false } = {}) {
+  window.PokerTableEffects?.reset();
   closeAllIn();
   window.PokerAquarium?.leave();
   token = null;
@@ -776,6 +779,7 @@ function renderHall(rooms) {
   }
 }
 function enterHall(message) {
+  window.PokerTableEffects?.reset();
   closeAllIn();
   window.PokerAquarium?.leave();
   token = message.token; localStorage.setItem('poker_token', token); myName = message.name; mySeat = null; state = null;
@@ -825,14 +829,15 @@ if (typeof ResizeObserver !== 'undefined') {
   const wrap=document.querySelector('.table-wrap'),table=document.querySelector('.table-outer');
   const fit=()=>{
     if(!wrap.clientHeight||!wrap.clientWidth)return;
-    const heightFor=indices=>Math.max(120,...[...table.querySelectorAll('.seat')].filter(el=>indices.includes(Number(el.dataset.visual))).map(el=>el.scrollHeight+12));
-    const top=heightFor([2,3,4]),bottom=heightFor([0,1,5]),middle=Math.max(88,table.querySelector('.board-wrap').scrollHeight+10),height=top+middle+bottom+20;
-    const scale=Math.min(1,wrap.clientHeight/height);
+    const top=160,bottom=160,middle=100,height=top+middle+bottom+20;
+    const desktop = window.innerWidth > 960;
+    const scale=Math.min(desktop ? Math.min(2.2,wrap.clientWidth/720) : 1,wrap.clientHeight/height);
     table.style.height=height+'px';table.style.gridTemplateRows=`${top}px ${middle}px ${bottom}px`;
     table.style.width=(wrap.clientWidth/scale)+'px';table.style.transform=`scale(${scale})`;
   };
+  window.fitPokerTable = fit;
   new ResizeObserver(fit).observe(wrap);
-  new MutationObserver(fit).observe(table,{subtree:true,childList:true,characterData:true});fit();
+  fit();
   $('table-details').onclick=()=>{$('result-detail-copy').innerHTML=$('winner-panel').classList.contains('hidden')?'':$('winner-panel').innerHTML;$('bet-details').open=true;$('table-detail-dialog').showModal();};
   $('table-detail-close').onclick=()=>$('table-detail-dialog').close();
 }
