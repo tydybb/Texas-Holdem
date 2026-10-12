@@ -1,0 +1,68 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');
+const {withServer,player,autoPlay,confirmNext,delay}=require('./helpers');
+async function enter(c, room) {const mark=c.mark();c.send({type:'enter-room',room});const joined=await c.wait(m=>m.type==='joined'||m.type==='spectating','room join',3000,mark);c.seat=joined.seat;return c.waitState(s=>s.room===room,'room state',3000,mark);}
+test('login stops in hall; roles globally unique; independent tables and hall reconnection',async()=>{
+ await withServer({lobby:true,env:{START_DELAY_MS:'300'}},async server=>{
+  const a=await server.connect('大橙子'),b=await server.connect('力文'),c=await server.connect('飞哥'),d=await server.connect('王总');
+  assert.equal(a.state,undefined);
+  const dupe=await server.connect();dupe.send({type:'join',name:a.name,password:'regression-only'});await dupe.wait(m=>m.type==='error');
+  await enter(a,'normal');await enter(b,'normal');await enter(c,'cash');await enter(d,'cash');
+  const n=await a.waitState(s=>s.phase==='preflop'),cash=await c.waitState(s=>s.phase==='preflop');
+  assert.equal(n.players.filter(p=>!p.empty).length,2);assert.equal(cash.players.filter(p=>!p.empty).length,2);
+  assert.equal(player(cash,c.name).chips+player(cash,c.name).totalBet,50000);
+  assert.ok(!n.players.some(p=>p.name===c.name));
+  c.send({type:'return-hall'});await c.wait(m=>m.type==='hall');
+  assert.equal(a.state.phase,'preflop');
+  const r=await server.connect();r.send({type:'rejoin',token:c.token});await r.wait(m=>m.type==='hall');
+ });
+});
+test('approved loan waits for next hand, conserves balance, no repeated 50000; empty room resets',async()=>{
+ await withServer({lobby:true,env:{START_DELAY_MS:'250',ACTION_TIMEOUT_MS:'10000'}},async server=>{
+  const a=await server.connect('大橙子'),b=await server.connect('力文');await enter(a,'cash');await enter(b,'cash');
+  const playing=await a.waitState(s=>s.phase==='preflop');
+  a.send({type:'borrow-request',lender:b.name,amount:1000});
+  const req=(await b.waitState(s=>s.cash?.requests.length)).cash.requests[0];
+  a.send({type:'borrow-decide',id:req.id,agree:true});await a.wait(m=>m.type==='error');
+  b.send({type:'borrow-decide',id:req.id,agree:true});await a.waitState(s=>s.cash.requests[0]?.status==='approved');
+  assert.equal(player(a.state,a.name).chips,player(playing,a.name).chips);
+  (playing.toAct===a.seat?a:b).send({type:'act',action:'fold'});
+  const settled=await a.waitState(s=>s.phase==='settlement');assert.equal(settled.cash.requests[0].status,'approved');
+  await confirmNext([a,b],settled.handNo);const next=await a.waitState(s=>s.handNo>settled.handNo);
+  assert.equal(next.cash.requests[0].status,'completed');assert.equal(player(next,a.name).chips+player(next,a.name).totalBet,player(settled,a.name).chips+1000);
+  assert.equal(Object.values(next.cash.balances).reduce((a,b)=>a+b,0),250000);
+  const leaveMark=a.mark();a.send({type:'return-hall'});await a.wait(m=>m.type==='hall','a returned',3000,leaveMark);
+  const balance=(await server.fetchJson('/api/cash'))[0].balances[a.name];
+  await enter(a,'cash');b.send({type:'next',handNo:b.state.handNo});
+  // Queued re-entry must use the saved account, never allocate a new 50000.
+  const fresh=await a.waitState(s=>s.handNo>next.handNo&&player(s,a.name)?.inHand);
+  assert.equal(player(fresh,a.name).chips+player(fresh,a.name).totalBet,balance);
+  a.send({type:'return-hall'});b.send({type:'return-hall'});await delay(60);
+  const restored=await enter(a,'cash');assert.equal(player(restored,a.name).chips,50000);
+  assert.equal((await server.fetchJson('/api/scores')).events.length,0);
+ });
+});
+test('tournament finishes with ranks, confirmations return each role to hall and clear empty match',async()=>{
+ await withServer({lobby:true,env:{START_DELAY_MS:'300',ACTION_TIMEOUT_MS:'10000'}},async server=>{
+  const a=await server.connect('大橙子'),b=await server.connect('力文');await enter(a,'tournament');await enter(b,'tournament');
+  const stop=autoPlay([a,b],(s,p)=>({action:'raise',amount:p.chips+p.bet}));
+  try {let previous=0,ended;for(let i=0;i<12;i++){ended=await a.waitState(s=>s.phase==='settlement'&&s.handNo>previous);previous=ended.handNo;if(ended.tournament.status==='finished')break;await confirmNext([a,b],previous);}
+   assert.equal(ended.tournament.status,'finished');assert.ok(ended.tournament.players.every(p=>p.rank));
+   const mark=a.mark();a.send({type:'tournament-confirm'});await a.wait(m=>m.type==='hall','return hall',3000,mark);assert.equal(b.state.tournament.status,'finished');
+   const bMark=b.mark();b.send({type:'tournament-confirm'});await b.wait(m=>m.type==='hall','b returned',3000,bMark);
+   const again=await enter(a,'tournament');assert.equal(again.phase,'waiting');assert.equal(again.tournament,null);assert.equal(player(again,a.name).chips,1000);
+  }finally{stop();}
+ });
+});
+test('room rejoin preserves mode and balance; stale socket cannot act and normal history stays separate',async()=>{
+ await withServer({lobby:true,env:{START_DELAY_MS:'10000',DISCONNECT_KICK_MS:'2000'}},async server=>{
+  const a=await server.connect('大橙子');await enter(a,'cash');
+  const recovered=await server.connect();recovered.send({type:'rejoin',token:a.token});
+  const state=await recovered.waitState(s=>s.room==='cash');assert.equal(player(state,a.name).chips,50000);
+  assert.equal((await recovered.wait(m=>m.type==='joined')).token,a.token);
+  await a.wait(m=>m.type==='kicked'&&m.code==='SESSION_REPLACED');
+  const mark=recovered.mark();recovered.send({type:'return-hall'});await recovered.wait(m=>m.type==='hall','hall',3000,mark);
+  recovered.send({type:'enter-room',room:'normal'});const normal=await recovered.waitState(s=>s.room==='normal');
+  assert.equal(player(normal,a.name).chips,1000);assert.deepEqual(await server.fetchJson('/api/history'),[]);
+ });
+});

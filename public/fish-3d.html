@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#092e38"><link rel="icon" href="data:,">
+<title>小丑鱼 · 3D 试游</title><link rel="stylesheet" href="/fish-3d.css?v={{APP_VERSION}}"></head>
+<body><main id="fish-demo">
+  <header><div><p class="eyebrow">THE LITTLE REEF / 01</p><h1>一尾，游进小小海洋。</h1></div><a href="/" class="quiet">返回大厅</a></header>
+  <section id="stage" aria-label="三维小丑鱼试游区">
+    <canvas id="ocean" aria-label="立体小丑鱼，开启控制后移动鼠标或在画面内拖动"></canvas>
+    <div class="scene-label"><span class="dot"></span>小丑鱼 <small>AMPHIPRION OCELLARIS</small></div>
+    <div class="scene-note">01<span>暖橙色的<br>水下访客</span></div>
+    <p id="status" role="status">正在准备小鱼的家…</p>
+    <div id="unsupported" hidden><h2>当前浏览器未能启动 3D</h2><p>可尝试使用支持 WebGL 2 的浏览器，并开启硬件加速。</p><a href="/">返回大厅</a></div>
+  </section>
+  <footer><div class="buttons"><button id="control" aria-pressed="false" disabled>控制小鱼</button><button id="turn" disabled>看它转身</button><button id="inspect" aria-pressed="false" disabled>近看模型</button></div><p id="hint">自由游动 · 开启控制后，鼠标移动 / 手机拖动 · Esc 退出</p><div class="footnote"><span>单鱼 3D 试验 · 独立试游，不计成绩</span><span>v{{APP_VERSION}}</span></div></footer>
+</main><script type="module" src="/fish-3d.js?v={{APP_VERSION}}"></script></body></html>

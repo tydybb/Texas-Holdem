@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-version="{{APP_VERSION}}">
+<head>
+<link rel="icon" href="data:,">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#101d19">
+  <title>workbuddy学习资料</title>
+  <link rel="stylesheet" href="/style.css?v={{APP_VERSION}}">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script></head>
+<body>
+  <section id="gate" class="gate">
+    <div class="gate-card">
+      <div class="club-mark" aria-hidden="true">♠</div>
+      <p class="eyebrow">THE PRIVATE TABLE</p>
+      <h1>好友入座，好局开场。</h1>
+      <p class="gate-intro">五位好友，三种玩法。<br>只记游戏分数，享受每一手好牌。</p>
+      <div class="gate-divider"><span>选择你的角色</span></div>
+      <div class="roles">
+        <button class="role" data-name="大橙子"><span class="avatar av-orange">橙</span><span>大橙子</span><small>点击入座</small></button>
+        <button class="role" data-name="力文"><span class="avatar av-blue">力</span><span>力文</span><small>点击入座</small></button>
+        <button class="role" data-name="飞哥"><span class="avatar av-cyan">飞</span><span>飞哥</span><small>点击入座</small></button>
+        <button class="role" data-name="王总"><span class="avatar av-gold">王</span><span>王总</span><small>点击入座</small></button>
+        <button class="role" data-name="宝哥"><span class="avatar av-brown">宝</span><span>宝哥</span><small>点击入座</small></button>
+      </div>
+      <label class="input-label" for="g-pass">房间口令</label>
+      <input id="g-pass" type="password" placeholder="输入好友共享的口令" autocomplete="off">
+      <button id="g-join" class="btn primary big" disabled>选择角色后进入大厅</button>
+      <p id="g-err" class="err" role="alert"></p>
+      <div class="gate-foot"><span id="gate-connection">正在连接牌桌…</span><span>北京时间每日计分</span></div>
+      <p id="gate-version" class="gate-version">版本 v{{APP_VERSION}}</p>
+    </div>
+  </section>
+
+  <section id="hall" class="hall hidden" aria-label="游戏大厅">
+    <header class="hall-header"><div><p class="eyebrow">THE PRIVATE CLUB</p><h1>好友牌局大厅</h1><p id="hall-player"></p></div><button id="hall-logout" class="btn ghost">切换角色</button></header>
+    <p class="hall-intro">选择一张牌桌，开始今天的好局。三种模式独立运行。</p>
+    <div class="room-grid">
+      <article class="room-card"><span class="room-symbol">♣</span><p class="eyebrow">DAILY TABLE</p><h2>日常模式</h2><p>熟悉的好友牌桌。每天首局 1000 分，归零可补分，保留每日成绩。</p><div id="room-normal-status" class="room-status"></div><button id="enter-normal" class="btn primary big">进入日常牌桌</button></article>
+      <article class="room-card tournament-room"><span class="room-symbol">♠</span><p class="eyebrow">TOURNAMENT</p><h2>锦标赛</h2><p>每人 1000 分，不可补分。每 5 分钟升盲，出局观战，争取最终名次。</p><div id="room-tournament-status" class="room-status"></div><button id="enter-tournament" class="btn primary big">进入锦标赛</button></article>
+      <article class="room-card cash-room"><span class="room-symbol">♦</span><p class="eyebrow">50,000 CLUB</p><h2>五万分模式</h2><p>每人 50,000 分，可中途加入。点击其他玩家申请借分，对方同意后下局到账。</p><div id="room-cash-status" class="room-status"></div><button id="enter-cash" class="btn primary big">进入五万分牌桌</button></article>
+      <article class="room-card aquarium-room"><span class="room-symbol">◉</span><p class="eyebrow">A LITTLE OCEAN</p><h2>鱼缸</h2><p>五位好友，七阶成长。轻触投喂，看鱼儿慢慢长大，让每场好成绩留下印记。</p><div class="room-status">每日 10 次投喂 · 成绩联动成长</div><button id="enter-aquarium" class="btn primary big">去鱼缸看看</button></article>
+    </div><p class="hall-note">五万分模式：同轮重进保留余额，全部人员离开后重置。所有分数仅用于游戏。</p><button id="hall-history" class="btn ghost">查看每日成绩</button><p id="hall-connection" role="status"></p>
+  </section>
+  <section id="aquarium" class="aquarium hidden" aria-label="好友鱼缸">
+    <header class="aq-header"><div><p class="eyebrow">A LITTLE OCEAN</p><h1>好友鱼缸</h1><p id="aq-owner"></p></div><button id="aq-back" class="btn ghost">返回大厅</button></header>
+    <div class="aq-toolbar"><span id="aq-tier">Lv.1 · 浅海鱼缸</span><span id="aq-connection" role="status">连接中</span></div>
+    <div id="aq-scene" class="aq-scene"><canvas id="aq-canvas" aria-label="五条好友鱼实时游动，轻触水面投喂，开启控制后可用鼠标移动或手机拖动">浏览器无法显示鱼缸动画，仍可查看成长明细。</canvas><span class="aq-watermark" aria-hidden="true">一起游，慢慢长大。</span></div>
+    <footer class="aq-footer"><div class="aq-actions"><div><small>今日剩余投喂</small><strong id="aq-count" aria-live="polite">10 / 10</strong></div><button id="aq-control" class="btn primary" aria-pressed="false">控制我的鱼</button><button id="aq-info" class="btn ghost">成长明细</button></div><p id="aq-hint" role="status">轻触水面投喂</p></footer>
+  </section>
+  <dialog id="aq-details" class="aq-details"><header><h2>鱼儿的成长手账</h2><button id="aq-details-close" class="btn ghost">关闭</button></header><div id="aq-fish-list"></div><p class="aq-rules">点击水面投喂，每个角色每天 10 次，北京时间零点重置。开启控制后鼠标跟随，手机拖动控制，Esc 或再次点击按钮退出。食物由最近的空闲鱼儿吃掉，每次只增加极少体型。</p><p class="aq-rules">体长依据累计日常净赢分、已结束锦标赛的名次积分和吃食记录计算。日常成绩含历史，不含补分；五万分模式不计入。名次越高，积分越多，冠军每场获得 4 分。已获得的体型和等级不会因输分回退；鱼长大时自动扩容。</p></dialog>
+  <div id="app" class="hidden">
+    <header class="app-header">
+      <div class="brand"><span class="brand-suit" aria-hidden="true">♠</span><div>私人牌桌<small>THE PRIVATE TABLE</small></div></div>
+      <div id="connection" class="connection" role="status">连接中</div>
+      <nav class="header-actions" aria-label="牌桌功能"><button id="h-sound" class="btn ghost sound-button" aria-pressed="false">音效开启</button><button id="h-history" class="btn ghost"><span class="desktop-label">每日成绩</span><span class="mobile-label">明细</span></button><button id="h-mode" class="btn ghost mode-button" aria-label="发起锦标赛模式投票">锦标赛</button><button id="h-leave" class="btn ghost muted-btn">离桌</button></nav>
+    </header>
+    <nav class="page-nav" aria-label="手机页面切换">
+      <button id="page-prev" class="btn ghost page-arrow" aria-label="上一页：动态">‹</button>
+      <div class="page-caption"><div><strong id="page-label">牌局</strong><span id="page-position">1 / 3</span><span id="page-dots" class="page-dots" aria-hidden="true"></span></div><small id="page-status">牌桌与操作</small></div>
+      <button id="page-next" class="btn ghost page-arrow" aria-label="下一页：成绩">›</button>
+    </nav>
+    <main class="workspace">
+      <section id="game-page" class="game-column view-page" aria-label="游戏牌桌">
+        <section id="tournament-strip" class="tournament-strip hidden" aria-label="锦标赛盲注与倒计时"><div><strong id="tournament-blinds"></strong><span id="tournament-clock"></span></div><button id="tournament-ranking" class="btn ghost">名次</button></section>
+        <div id="game-scroll" class="game-scroll">
+        <div class="table-heading"><div><p class="eyebrow">FRIENDS ONLY · 6 SEATS</p><h2>今晚，好牌相见</h2></div><span id="h-phase" class="phase">等待好友入座</span></div>
+        <div id="spec-banner" class="notice hidden">你正在观战，本局结束后自动入座。</div>
+        <div class="table-wrap">
+          <div class="table-outer">
+            <div class="table" aria-hidden="true"><div class="table-inner-line"></div></div>
+            <div class="board-wrap">
+              <div class="table-sign">PRIVATE TABLE <span>♠</span> TEXAS HOLD'EM</div>
+              <div id="board" class="board" aria-label="公共牌"></div>
+              <div class="pot-wrap"><span id="pot-chips" class="chip-stack hidden" aria-hidden="true"><i></i><i></i><i></i></span><span id="pot" class="pot">底池 0</span></div>
+              <div id="table-countdown" class="table-countdown" role="status">等待好友入座</div>
+            </div>
+          </div>
+        </div>
+        <section id="winner-panel" class="winner-panel hidden" aria-label="本局赢家与最佳牌型"></section>
+        <section id="next-waiting" class="next-waiting hidden" aria-label="等待确认的玩家" role="status"></section>
+        <details id="bet-details" class="bet-details">
+          <summary id="bet-summary">下注明细</summary>
+          <div class="bet-detail-content"><label class="bet-filter" for="bet-player">查看角色<select id="bet-player" aria-label="按角色筛选本局下注"><option value="">所有好友</option><option>大橙子</option><option>力文</option><option>飞哥</option><option>王总</option><option>宝哥</option></select></label><p class="bet-note">加注增量与实际投入分别记录。净投入已扣除未被跟注而退回的分数。</p><div id="bet-list"></div></div>
+        </details>
+        </div>
+        <div id="player-dock" class="player-dock" aria-label="我的手牌与操作">
+        <section id="my-hand" class="my-hand hidden" aria-label="我的手牌"><div class="hand-caption"><p class="eyebrow">YOUR HAND</p><span id="my-hand-label">我的手牌</span></div><div id="my-cards" class="my-cards"></div><div id="hand-status" class="hand-status"></div></section>
+        <section id="action-bar" class="action-bar hidden" aria-label="本轮操作">
+          <div class="action-caption"><strong id="action-hint">轮到你行动</strong><span id="action-countdown"></span></div>
+          <div class="action-buttons"><button id="a-fold" class="btn danger">弃牌</button><button id="a-check" class="btn ghost">过牌</button><button id="a-call" class="btn primary">跟注</button><button id="a-allin" class="btn warn">全下</button></div>
+          <div class="raise-group"><label id="a-amt-label" for="a-amount">加注到 0</label><input id="a-amount" type="range" min="0" max="100" value="0"><button id="a-raise" class="btn primary">确认加注</button></div>
+        </section>
+        <section id="rebuy-bar" class="home-rebuy hidden"><div id="rebuy-hint">分数已归零，补分后继续下一局。</div><button id="rebuy" class="btn primary">补充 1000 分</button></section>
+        <section id="tournament-finish" class="next-bar hidden"><strong id="finish-summary"></strong><button id="finish-confirm" class="btn primary">确认名次 · 返回大厅</button></section>
+        <section id="next-bar" class="next-bar hidden" aria-label="结算确认"><div><strong id="next-progress"></strong><span>全员确认后继续</span></div><button id="next-hand" class="btn primary">下一局</button></section>
+        <div id="table-notice" class="table-notice" role="status">两位好友入座后自动开始。</div>
+        </div>
+      </section>
+      <aside class="info-column">
+        <section id="scores-page" class="scores-page view-page" aria-label="我的信息与成绩">
+          <section class="panel"><div class="panel-heading"><h3>锦标赛</h3><span>独立名次</span></div><p class="score-note">每人 1000 分 · 不可补分 · 每 5 分钟升盲。比赛成绩不计入每日输赢。</p><button id="tournament-records" class="btn ghost big">查看比赛记录</button></section><section class="panel personal-panel"><div class="panel-heading"><h3>我的牌桌</h3><span class="small-suit">♣</span></div><div id="me-info" class="me-info"></div></section>
+          <section class="panel"><div class="panel-heading"><h3>今日成绩</h3><span id="score-date" class="panel-caption"></span></div><div id="daily-scores" class="daily-scores"></div><p class="score-note">净变化只统计对局；补分单独记录。<br>每天首局从 1000 分开始。</p><button id="scores-history" class="btn ghost big score-details-button">按日期查看明细</button></section>
+        </section>
+        <section id="activity-page" class="activity-page view-page" aria-label="牌桌动态">
+          <section class="panel log-panel"><div class="panel-heading"><h3>牌桌动态</h3><span id="spectator-count" class="panel-caption"></span></div><div id="log" class="log" aria-live="polite" aria-label="对局日志"></div></section>
+          <p class="table-footer">仅限好友 · 纯游戏分数娱乐</p>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <section id="hist-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="hist-title">
+    <div class="hist-card"><div class="hist-heading"><div><p class="eyebrow">DAILY RECORDS</p><h2 id="hist-title">每日成绩</h2></div><button id="hist-close" class="btn ghost">关闭</button></div>
+      <div class="history-filters"><label for="hist-date">日期<select id="hist-date" aria-label="成绩日期"></select></label><label for="hist-player">角色<select id="hist-player" aria-label="按角色筛选"><option value="">所有好友</option><option>大橙子</option><option>力文</option><option>飞哥</option><option>王总</option><option>宝哥</option></select></label></div>
+      <p id="hist-note" class="score-note">按北京时间计分，跨午夜对局归属开局日期。</p><div class="hist-content"><div id="score-summary" class="score-summary"></div><h3 class="detail-heading">明细记录</h3><div id="hist-list" class="hist-list"></div></div>
+    </div>
+  </section>
+  <section id="mode-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mode-title">
+    <div class="hist-card mode-card"><div class="hist-heading"><div><p class="eyebrow">TOURNAMENT</p><h2 id="mode-title">锦标赛</h2></div><button id="mode-close" class="btn ghost">返回牌桌</button></div>
+      <div class="mode-scroll"><section id="mode-vote-panel" class="hidden"><p id="mode-vote-description"></p><div id="mode-voters" class="mode-voters"></div><div class="mode-vote-actions"><button id="mode-yes" class="btn primary">同意</button><button id="mode-no" class="btn danger">不同意</button></div></section>
+      <p class="score-note">入场 1000 分，不可补分；后来者、出局者只能观战。每 5 分钟升盲，新盲注下局生效。比赛分数独立于每日成绩。</p>
+      <div id="mode-ranks"></div><button id="mode-finish-confirm" class="btn primary big hidden">确认名次 · 返回大厅</button><button id="mode-load-records" class="btn ghost big">查看历史比赛</button><div id="mode-records"></div></div>
+    </div>
+  </section>
+  <section id="cash-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cash-title"><div class="hist-card mode-card"><div class="hist-heading"><h2 id="cash-title">借分与记录</h2><button id="cash-close" class="btn ghost">返回牌桌</button></div><div class="mode-scroll"><p class="score-note">借分需要对方同意，下局发牌前到账。不增加总分；届时余额不足或任一方离桌会取消。</p><form id="borrow-form" class="borrow-form"><label>向谁借分<select id="borrow-lender" required></select></label><label>借分金额<input id="borrow-amount" type="number" min="1" max="250000" step="1" inputmode="numeric" value="1000" required></label><button class="btn primary" type="submit">发送申请</button></form><p id="cash-total" class="score-note"></p><div id="borrow-requests"></div></div></div></section>
+  <div id="toast" class="toast hidden" role="alert"></div>
+  <script src="/audio.js?v={{APP_VERSION}}"></script>
+  <script src="/aquarium-motion.js?v={{APP_VERSION}}"></script>
+  <script src="/aquarium-art.js?v={{APP_VERSION}}"></script>
+  <script src="/aquarium.js?v={{APP_VERSION}}"></script>
+  <script src="/app.js?v={{APP_VERSION}}"></script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+[
+  {
+    "level": 1,
+    "key": "8m",
+    "name": "彩鳍鱼",
+    "url": "/fish/8m.fbx",
+    "texture": "/fish/8m.png",
+    "rotationY": -1.5707963267948966,
+    "wrapMaxY": 0.32
+  },
+  {
+    "level": 2,
+    "key": "xuanfengyu",
+    "name": "旋风鱼",
+    "url": "/fish/xuanfengyu.fbx",
+    "texture": "/fish/xuanfengyu.png",
+    "rotationY": 0
+  },
+  {
+    "level": 3,
+    "key": "6m",
+    "name": "河豚",
+    "url": "/fish/6m.fbx",
+    "texture": "/fish/6m.png",
+    "rotationY": -1.5707963267948966
+  },
+  {
+    "level": 4,
+    "key": "4m",
+    "name": "紫纹鱼",
+    "url": "/fish/4m.fbx",
+    "texture": "/fish/4m.png",
+    "rotationY": 0
+  },
+  {
+    "level": 5,
+    "key": "7m",
+    "name": "小丑鱼",
+    "url": "/fish/7m.fbx",
+    "texture": "/fish/7m.png",
+    "rotationY": 0
+  },
+  {
+    "level": 6,
+    "key": "huweiyu",
+    "name": "虎尾鱼",
+    "url": "/fish/huweiyu.fbx",
+    "texture": "/fish/huweiyu.png",
+    "rotationY": 0
+  },
+  {
+    "level": 7,
+    "key": "30m",
+    "name": "皇冠剑鱼",
+    "url": "/fish/30m.fbx",
+    "texture": "/fish/30m.png",
+    "rotationY": 0
+  }
+]

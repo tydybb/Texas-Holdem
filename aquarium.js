@@ -1,0 +1,169 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { dayKey } = require('./scores');
+const { foodPosition } = require('./public/aquarium-motion');
+const DAILY_LIMIT = 10;
+const BASE_SIZE = 74;
+const LEVEL_KEYS = ['8m', 'xuanfengyu', '6m', '4m', '7m', 'huweiyu', '30m'];
+function fishStage(size) {
+  let index = 0;
+  while (index < LEVEL_KEYS.length - 1 && size + 1e-9 >= BASE_SIZE * 1.2 ** (index + 1)) index++;
+  return { level: index + 1, modelKey: LEVEL_KEYS[index], nextSize: index < 6 ? BASE_SIZE * 1.2 ** (index + 1) : null };
+}
+const COLORS = ['#ffb259', '#72d9e0', '#fd8fab', '#bdabff', '#f5dd81'];
+
+function growth(net, points, meals) {
+  return 74 + 22 * Math.sqrt(Math.max(0, net) / 1000) + 10 * Math.sqrt(Math.max(0, points)) + 0.08 * Math.log1p(meals);
+}
+function tankTier(sizes, previous = 0) {
+  let tier = previous;
+  while (Math.max(...sizes) > 500 * 1.5 ** tier * 0.25 || sizes.reduce((sum, size) => sum + size * size * 0.4, 0) > (500 * 1.5 ** tier) ** 2 * 0.16) tier++;
+  return tier;
+}
+function collisionOutcome(a, b) { return a >= b * 1.25 ? [0, 1] : b >= a * 1.25 ? [1, 0] : [0, 0]; }
+function createAquarium({ dataDir, names, results = () => [], tournaments = () => [], now = Date.now }) {
+  const file = path.join(dataDir, 'aquarium.json');
+  let state = { version: 1, tier: 0, meals: Object.fromEntries(names.map(n => [n, 0])), days: {}, foods: [] };
+  if (fs.existsSync(file)) {
+    state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (state.version !== 1 || !Number.isInteger(state.tier) || state.tier < 0 || state.tier > 100 || !state.days || !Array.isArray(state.foods) || state.foods.length > names.length || names.some(n => !Number.isSafeInteger(state.meals?.[n]) || state.meals[n] < 0)) throw new Error('鱼缸存档无效，请恢复有效备份');
+    if (state.foods.some(f => !names.includes(f.fish) || !Number.isFinite(f.x) || !Number.isFinite(f.y) || f.x < 0.12 || f.x > 0.88 || f.y < 0.12 || f.y > 0.88) || new Set(state.foods.map(f => f.fish)).size !== state.foods.length) throw new Error('鱼食存档无效');
+    for (const day of Object.values(state.days)) for (const ids of Object.values(day)) if (!Array.isArray(ids) || ids.length > DAILY_LIMIT || ids.some(id => typeof id !== 'string')) throw new Error('投喂存档无效');
+  }
+  state.injuries ||= Object.fromEntries(names.map(n => [n, 0]));
+  state.growthPeaks ||= Object.fromEntries(names.map(n => [n, BASE_SIZE]));
+  if(names.some(n=>!Number.isFinite(state.growthPeaks[n])||state.growthPeaks[n]<BASE_SIZE))throw new Error('鱼缸成长存档无效');
+  if(names.some(n => !Number.isInteger(state.injuries[n]) || state.injuries[n]<0 || state.injuries[n]>3)) throw new Error('鱼缸伤势存档无效');
+  // Old saves had no recovery date. Preserve same-day injuries using the save date.
+  if(!state.injuryDay)state.injuryDay=fs.existsSync(file)?dayKey(fs.statSync(file).mtime):dayKey(new Date(now()));
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(state.injuryDay))throw new Error('鱼缸伤势日期无效');
+  const controls = new Map(), contacts = new Map();
+  const clamp = n => Math.max(.09,Math.min(.91,n));
+  function commit(update) {
+    const next = structuredClone(state); update(next);
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(file + '.tmp', JSON.stringify(next)); fs.renameSync(file + '.tmp', file); state = next;
+  }
+  function recoverDaily() {
+    const today=dayKey(new Date(now()));
+    if(today>state.injuryDay)commit(next=>{next.injuryDay=today;for(const name of names)next.injuries[name]=0;});
+  }
+  recoverDaily();
+  const fish = names.map((name, i) => ({ name, x: 0.2 + (i % 3) * 0.28, y: 0.28 + Math.floor(i / 3) * 0.42, angle: i * 1.2, eatenAt: 0, color: COLORS[i % COLORS.length] }));
+  let last = now(), lastStats = -Infinity, metrics = [], failure = null;
+  function refresh() {
+    if (now() - lastStats < 1000 && metrics.length) return;
+    const rows = results(), matches = tournaments();
+    metrics = names.map(name => {
+      const net = rows.find(row => row.name === name)?.net || 0;
+      let points = 0, wins = 0;
+      for (const match of matches) {
+        if (match.status !== 'finished') continue;
+        const p = match.players.find(p => p.name === name);
+        if (p?.rank > 0 && p.rank <= match.players.length) { points += (match.players.length - p.rank + 1) / match.players.length * 4; if (p.rank === 1) wins++; }
+      }
+      return { name, net, points, wins };
+    });
+    lastStats = now();
+  }
+  function sizes() { return names.map(name => state.growthPeaks[name]); }
+  function upgrade() {
+    refresh();
+    const peaks=Object.fromEntries(metrics.map(m=>[m.name,Math.max(state.growthPeaks[m.name],growth(m.net,m.points,state.meals[m.name]))]));
+    const tier = tankTier(Object.values(peaks), state.tier);
+    if (tier > state.tier || names.some(n=>peaks[n]>state.growthPeaks[n]) || !fs.existsSync(file)) commit(next => { next.tier = tier; next.growthPeaks=peaks; });
+  }
+  function tick() {
+    const time = now(), dt = Math.max(0, Math.min(0.5, (time - last) / 1000)); last = time;
+    try {
+      recoverDaily();
+      upgrade();
+      const lengths=sizes(), previous=fish.map(f=>({x:f.x,y:f.y}));
+      for (let i = 0; i < fish.length; i++) {
+        const f = fish[i], food = state.foods.find(p => p.fish === f.name);
+        let control=controls.get(f.name);
+        if(control&&time-control.updatedAt>15000){controls.delete(f.name);control=null;}
+        const target = food ? foodPosition(food, time) : null;
+        const tx = control?.x ?? target?.x ?? (0.5 + Math.sin(time / 8500 + i * 2.1) * 0.34);
+        const ty = control?.y ?? target?.y ?? (0.5 + Math.sin(time / 12000 + i * 2.6) * 0.32);
+        const dx = tx - f.x, dy = ty - f.y, distance = Math.hypot(dx, dy);
+        const step = time<(f.stunnedUntil||0)?0:Math.min(distance, dt * (control ? .34 : food ? 0.3 : 0.07));
+        if (distance > 0.002) { f.angle = Math.atan2(dy, dx); f.x += dx / distance * step; f.y += dy / distance * step; }
+        if (food && target.age >= 700 && distance < 0.025) {
+          commit(next => {
+            const before=next.meals[f.name]++;
+            next.growthPeaks[f.name] += .08 * (Math.log1p(before+1)-Math.log1p(before));
+            next.foods = next.foods.filter(p => p.id !== food.id);
+          });
+          f.eatenAt = time;
+        }
+      }
+      const hits=[];
+      for(let i=0;i<fish.length;i++)for(let j=i+1;j<fish.length;j++){
+        const a=fish[i],b=fish[j],key=i+':'+j;
+        const radius=Math.max(.018,lengths[i]*.32/(500*1.5**state.tier))+Math.max(.018,lengths[j]*.32/(500*1.5**state.tier));
+        let dx=b.x-a.x,dy=b.y-a.y,distance=Math.hypot(dx,dy);
+        const old=contacts.get(key);
+        if(old){
+          if(distance>radius*1.6&&time-old>1800)contacts.delete(key);
+          else if(distance<radius){
+            const ux=distance>.001?dx/distance:1,uy=distance>.001?dy/distance:0,push=(radius-distance)/2+.002;
+            a.x=clamp(a.x-ux*push);a.y=clamp(a.y-uy*push);b.x=clamp(b.x+ux*push);b.y=clamp(b.y+uy*push);
+          }
+          continue;
+        }
+        if(!controls.has(a.name)&&!controls.has(b.name))continue;
+        const px=previous[j].x-previous[i].x,py=previous[j].y-previous[i].y,vx=dx-px,vy=dy-py;
+        const along=Math.max(0,Math.min(1,-(px*vx+py*vy)/(vx*vx+vy*vy||1)));
+        if(Math.hypot(px+vx*along,py+vy*along)>radius)continue;
+        const damage=collisionOutcome(lengths[i],lengths[j]);hits.push({a,b,damage});contacts.set(key,time);
+        if(distance<.001){dx=1;dy=0;distance=1;}
+        const push=radius*.7+.035,ux=dx/distance,uy=dy/distance;
+        a.x=clamp(a.x-ux*push);a.y=clamp(a.y-uy*push);b.x=clamp(b.x+ux*push);b.y=clamp(b.y+uy*push);
+        a.bumpAt=b.bumpAt=time;a.stunnedUntil=b.stunnedUntil=time+550;
+      }
+      if(hits.some(h=>h.damage.some(Boolean)))commit(next=>{for(const {a,b,damage} of hits){next.injuries[a.name]=Math.min(3,next.injuries[a.name]+damage[0]);next.injuries[b.name]=Math.min(3,next.injuries[b.name]+damage[1]);}});
+      upgrade();
+      failure = null;
+    } catch { failure = '鱼缸存档暂时无法保存，投喂已暂停'; }
+  }
+  upgrade();
+  return {
+    tick,
+    control(name, enabled) {
+      if(!names.includes(name)||typeof enabled!=='boolean')throw new Error('控制指令无效');
+      if(!enabled){controls.delete(name);return;}
+      const f=fish.find(f=>f.name===name);controls.set(name,{x:f.x,y:f.y,updatedAt:now(),lastMove:-Infinity});
+    },
+    move(name,x,y) {
+      const c=controls.get(name);if(!c)throw new Error('请先开启控制鱼儿');
+      if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>1||y<0||y>1)throw new Error('移动位置无效');
+      if(now()-c.lastMove<40)return;
+      c.x=clamp(x);c.y=clamp(y);c.updatedAt=now();c.lastMove=now();
+    },
+    feed(name, { id, x, y }) {
+      if (!names.includes(name)) throw new Error('请先选择角色');
+      if (failure) throw new Error(failure);
+      if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{8,80}$/.test(id) || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) throw new Error('投喂位置无效');
+      const day = dayKey(new Date(now())), ids = state.days[day]?.[name] || [];
+      if (ids.includes(id)) return false;
+      if (ids.length >= DAILY_LIMIT) throw new Error('今天已投喂 10 次，明天再来吧');
+      x = Math.max(0.12, Math.min(0.88, x)); y = Math.max(0.12, Math.min(0.88, y));
+      const target = fish.filter(f => !state.foods.some(p => p.fish === f.name)).sort((a,b) => Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+      if (!target) throw new Error('鱼儿正在吃食，请稍等一下');
+      commit(next => {
+        (next.days[day] ||= {})[name] = [...ids, id];
+        next.foods.push({ id: crypto.randomUUID(), fish: target.name, feeder: name, x, y, createdAt: now() });
+      });
+      return true;
+    },
+    snapshot(name) {
+      refresh(); const day = dayKey(new Date(now())), lengths = sizes();
+      return { type: 'aquarium-state', serverTime: now(), day, limit: DAILY_LIMIT, remaining: DAILY_LIMIT - (state.days[day]?.[name]?.length || 0), tier: state.tier, error: failure,
+        fish: fish.map((f,i) => ({ ...f, ...metrics[i], size: lengths[i], ...fishStage(lengths[i]), meals: state.meals[f.name], injuries:state.injuries[f.name], controlled:controls.has(f.name) })), foods: structuredClone(state.foods) };
+    }
+  };
+}
+module.exports = { createAquarium, growth, tankTier, collisionOutcome, fishStage, BASE_SIZE, LEVEL_KEYS };

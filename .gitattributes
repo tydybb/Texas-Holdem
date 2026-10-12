@@ -1,0 +1,20 @@
+# 统一按 LF 存储，检出时交给 Git 处理，避免 Windows/Linux 换行符互相污染
+* text=auto eol=lf
+
+# 二进制文件不做换行转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.fbx binary
+*.obj binary
+*.max binary
+*.zip binary
