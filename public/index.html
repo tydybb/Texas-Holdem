@@ -48,7 +48,7 @@
     <div id="aq-scene" class="aq-scene"><canvas id="aq-canvas" aria-label="五条好友鱼实时游动，轻触水面投喂，开启控制后可用鼠标移动或手机拖动">浏览器无法显示鱼缸动画，仍可查看成长明细。</canvas><span class="aq-watermark" aria-hidden="true">一起游，慢慢长大。</span></div>
     <footer class="aq-footer"><div class="aq-actions"><div><small>今日剩余投喂</small><strong id="aq-count" aria-live="polite">10 / 10</strong></div><button id="aq-control" class="btn primary" aria-pressed="false">控制我的鱼</button><button id="aq-info" class="btn ghost">成长明细</button></div><p id="aq-hint" role="status">轻触水面投喂</p></footer>
   </section>
-  <dialog id="aq-details" class="aq-details"><header><h2>鱼儿的成长手账</h2><button id="aq-details-close" class="btn ghost">关闭</button></header><div id="aq-fish-list"></div><p class="aq-rules">点击水面投喂，每个角色每天 10 次，北京时间零点重置。开启控制后鼠标跟随，手机拖动控制，Esc 或再次点击按钮退出。食物由最近的空闲鱼儿吃掉，每次只增加极少体型。</p><p class="aq-rules">体长依据累计日常净赢分、已结束锦标赛的名次积分和吃食记录计算。日常成绩含历史，不含补分；五万分模式不计入。名次越高，积分越多，冠军每场获得 4 分。已获得的体型和等级不会因输分回退；鱼长大时自动扩容。</p></dialog>
+  <dialog id="aq-details" class="aq-details"><header><h2>鱼儿的成长手账</h2><button id="aq-details-close" class="btn ghost">关闭</button></header><div id="aq-fish-list"></div><p class="aq-rules">点击水面投喂，每个角色每天 10 次，北京时间零点重置。开启控制后鼠标跟随，手机拖动控制，Esc 或再次点击按钮退出。食物由最近的空闲鱼儿吃掉，每次只增加极少体型。</p><p class="aq-rules">成长经验来自日常成绩、已结束锦标赛和吃食。日常经验在北京时间每天 00:00 结算前一天净赢分，每 100 分获得 1 经验；净赢为零或负数不增加，也不扣经验。当日经验待结算；跨零点未结束的牌局等待结算后补发。锦标赛第一/二/三名分别获得 50/25/10 经验，其余参赛者 5 经验；双人赛减半，中断比赛不计。每吃一份鱼食获得 0.1 经验。补分、借分和五万分模式不计入。已获得的体型和等级保留。</p></dialog>
   <div id="app" class="hidden">
     <header class="app-header">
       <div class="brand"><span class="brand-suit" aria-hidden="true">♠</span><div>私人牌桌<small>THE PRIVATE TABLE</small></div></div>

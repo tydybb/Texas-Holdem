@@ -41,7 +41,7 @@ function player(summary, name) {
 test('aquarium lifetime results combine archived daily net, exclude rebuy, and never initialize balances', t => {
   const f = fixture(t);
   const before = fs.readFileSync(path.join(f.dataDir, 'scores.json'), 'utf8');
-  assert.deepEqual(f.store.getLifetimeResults(), NAMES.map(name => ({ name, net: 0 })));
+  assert.deepEqual(f.store.getLifetimeResults(), NAMES.map(name => ({ name, net: 0, netPeak: 0 })));
   assert.equal(fs.readFileSync(path.join(f.dataDir, 'scores.json'), 'utf8'), before);
   assert.deepEqual(f.store.getSummary().dates, []);
   f.store.recordHand(hand({ entries: [{ name: '大橙子', change: -1000, chipsAfter: 0, betTotal: 1000 }] }));
@@ -270,4 +270,32 @@ test('archived hand history is retained beyond the old 500-record limit', t => {
   const f = fixture(t, { legacyHistory });
   assert.equal(f.store.getSummary().events.length, 503);
   assert.equal(player(f.restart().getSummary(), '宝哥').hands, 503);
+});
+
+test('existing empty score ledger imports history once, backs up, and replays historical net peak', t => {
+ const history=[hand(),hand({id:'loss',time:'2026-10-10T07:02:00Z',entries:[{name:'大橙子',change:-80,chipsAfter:1020,betTotal:80}]})];
+ const f=fixture(t);const file=path.join(f.dataDir,'scores.json'),before=fs.readFileSync(file,'utf8');
+ const options={dataDir:f.dataDir,names:NAMES,legacyHistory:history};
+ const store=createScoreStore(options);assert.equal(store.getLifetimeResults().find(p=>p.name==='大橙子').net,20);
+ assert.equal(store.getLifetimeResults().find(p=>p.name==='大橙子').netPeak,100);
+ const backups=fs.readdirSync(f.dataDir).filter(n=>n.startsWith('scores-before-history-'));assert.equal(backups.length,1);assert.equal(fs.readFileSync(path.join(f.dataDir,backups[0]),'utf8'),before);
+ assert.equal(createScoreStore({...options,legacyHistory:[...history].reverse()}).getSummary('2026-10-10').events.length,2);
+});
+
+test('missing older hands merge without reverting latest chips or counting tournament/cash hands', t=>{
+ const f=fixture(t);f.store.recordHand(hand({id:'recent',time:'2026-10-10T08:00:00Z',entries:[{name:'大橙子',change:300,chipsAfter:1400,betTotal:20}]}));
+ const opts={dataDir:f.dataDir,names:NAMES,legacyHistory:[hand(),hand({id:'cash-only',mode:'cash'}),hand({id:'tournament-only',mode:'tournament'})]};
+ const store=createScoreStore(opts),row=store.getSummary('2026-10-10').players.find(p=>p.name==='大橙子');assert.equal(row.net,400);assert.equal(row.chips,1400);assert.equal(row.hands,2);
+ assert.equal(createScoreStore(opts).getLifetimeResults().find(p=>p.name==='大橙子').netPeak,400);
+});
+
+test('history conflict fails without changing the valid original score ledger',t=>{
+ const f=fixture(t);f.store.recordHand(hand());const file=path.join(f.dataDir,'scores.json'),before=fs.readFileSync(file,'utf8');
+ assert.throws(()=>createScoreStore({dataDir:f.dataDir,names:NAMES,legacyHistory:[hand({entries:[{name:'大橙子',change:999,chipsAfter:1999,betTotal:1}]})]}),/冲突/);
+ assert.equal(fs.readFileSync(file,'utf8'),before);
+});
+test('repair keeps an existing rebuy and latest balance while adding another day',t=>{
+ const f=fixture(t);f.store.recordHand(hand({entries:[{name:'大橙子',change:-1000,chipsAfter:0,betTotal:1000}]}));f.setTime('2026-10-10T07:02:00Z');f.store.rebuy('大橙子');
+ const old=hand({id:'previous-day',day:'2026-10-09',time:'2026-10-09T07:00:00Z'});
+ const restored=createScoreStore({dataDir:f.dataDir,names:NAMES,legacyHistory:[old]});const row=restored.getSummary('2026-10-10').players.find(p=>p.name==='大橙子');assert.equal(row.chips,1000);assert.equal(row.rebuyCount,1);assert.equal(row.rebuyTotal,1000);assert.equal(restored.getLifetimeResults().find(p=>p.name==='大橙子').netPeak,100);
 });

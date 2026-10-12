@@ -95,13 +95,21 @@
   function start() { if(active&&!frame&&!document.hidden){last=0;frame=requestAnimationFrame(draw);} }
   function details() {
     if(!state)return;
-    const signature=JSON.stringify([state.fish.map(f=>[f.net,f.points,f.meals,f.size,f.injuries,f.level]),state.tier]);if(signature===lastDetails)return;lastDetails=signature;
+    const signature=JSON.stringify([state.fish.map(f=>[f.net,f.todayNet,f.pendingDailyExperience,f.experience,f.nextExperience,f.catchUpExperience,f.meals,f.size,f.injuries,f.level]),state.tier]);if(signature===lastDetails)return;lastDetails=signature;
     $('aq-fish-list').replaceChildren(...state.fish.map((f,index)=>{
       const row=document.createElement('article');row.className='aq-fish-row';
       const title=document.createElement('strong');title.textContent=f.name+' · '+'Lv.'+(f.level||1)+' '+(speciesNames[f.modelKey]||'彩鳍鱼')+(f.name===me?' · 我':'');title.style.color=f.color;
       const text=document.createElement('p');text.textContent=`体长 ${f.size.toFixed(2)} · 累计日常净分 ${f.net>0?'+':''}${f.net} · 冠军 ${f.wins} 次`;
-      const small=document.createElement('small');small.textContent=`名次积分 ${f.points.toFixed(2)} · 吃食 ${f.meals} 次 · 绷带 ${f.injuries||0}/3 · ${f.nextSize?'下一级体长 '+f.nextSize.toFixed(2):'已达最高等级，仍可继续长大'}`;
-      row.append(title,text,small);return row;
+      const fmt=n=>Number(n||0).toFixed(2).replace(/\.?0+$/,'');
+      const xp=document.createElement('p');xp.className='aq-xp';
+      xp.textContent=`成长经验 ${fmt(f.experience)}${f.nextExperience!==null?' / '+fmt(f.nextExperience)+' · 距下一级 '+fmt(f.remainingExperience):' · 已达最高等级'}`;
+      const small=document.createElement('small');small.textContent=`日常 ${fmt(f.dailyExperience)} · 锦标赛 ${fmt(f.tournamentExperience)} · 投喂 ${fmt(f.feedingExperience)} 经验 · 吃食 ${f.meals} 次 · 绷带 ${f.injuries||0}/3`;
+      row.append(title,text,xp);
+      if(f.nextExperience){const bar=document.createElement('progress');bar.max=f.nextExperience;bar.value=f.experience||0;bar.setAttribute('aria-label',f.name+'成长经验');row.append(bar);}
+      row.append(small);
+      const pending=document.createElement('small');pending.textContent=`今日净分 ${f.todayNet>0?'+':''}${f.todayNet||0} · 待结算 ${fmt(f.pendingDailyExperience)} 经验（北京时间零点）`;row.append(pending);
+      if(f.catchUpExperience>0){const retained=document.createElement('small');retained.textContent=`已保留旧体型，再获 ${fmt(f.catchUpExperience)} 经验后继续长大。`;row.append(retained);}
+      return row;
     }));
   }
   window.PokerAquarium={

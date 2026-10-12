@@ -788,7 +788,8 @@ server.on('close', () => {
 });
 return {
   scoreStore: scores,
-  tournamentResults() { return tournaments.map(t => ({ status: t.status, players: t.players.map(p => ({ name: p.name, rank: p.rank })) })); },
+  pendingScoreDay() { return isPlaying() ? handDay : null; },
+  tournamentResults() { return tournaments.map(t => ({ id: t.id, status: t.status, players: t.players.map(p => ({ name: p.name, rank: p.rank })) })); },
   connect(ws) { wss.clients.add(ws); ws.once('close', () => wss.clients.delete(ws)); wss.emit('connection', ws); },
   handleHttp,
   summary() { return { id: kind, phase, count: roomMembers().length, names: roomMembers().map(p => p.name), tournamentStatus: tournament?.status || null }; },

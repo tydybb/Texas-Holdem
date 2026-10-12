@@ -39,7 +39,7 @@ class RoomSocket extends EventEmitter {
 }
 rooms={normal:createRoom({kind:'normal',dataDir:DATA_DIR,onChange:broadcastLobby})};
 for(const kind of ['tournament','cash']) rooms[kind]=createRoom({kind,dataDir:DATA_DIR,sharedScores:rooms.normal.scoreStore,onChange:broadcastLobby});
-const aquarium=createAquarium({dataDir:DATA_DIR,names:NAMES,results:()=>rooms.normal.scoreStore.getLifetimeResults(),tournaments:()=>rooms.tournament.tournamentResults()});
+const aquarium=createAquarium({dataDir:DATA_DIR,names:NAMES,results:()=>rooms.normal.scoreStore.getAquariumResults(),pendingDay:()=>rooms.normal.pendingScoreDay(),tournaments:()=>rooms.tournament.tournamentResults()});
 function showAquarium(s) { s.aquarium=true; send(s.ws,{type:'aquarium-enter',name:s.name,token:s.token});send(s.ws,aquarium.snapshot(s.name)); }
 const aquariumTimer=setInterval(()=>{aquarium.tick();for(const s of sessions.values())if(s.aquarium&&s.ws)send(s.ws,aquarium.snapshot(s.name));},100);
 aquariumTimer.unref();

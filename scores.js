@@ -170,7 +170,7 @@ function createScoreStore({ dataDir, names, startChips = 1000, now = () => new D
   integer(startChips, '初始筹码', 1);
   if (typeof now !== 'function') throw new Error('时钟无效。');
   const file = path.join(dataDir, 'scores.json');
-  let state;
+  let state, lifetimeCache = null;
 
   function persist(next) {
     fs.mkdirSync(dataDir, { recursive: true });
@@ -192,31 +192,62 @@ function createScoreStore({ dataDir, names, startChips = 1000, now = () => new D
       throw new Error(`成绩文件损坏或读取失败（${file}）：${error.message}。请保留文件并检查。`, { cause: error });
     }
     state = { version: 1, startChips, days: {}, recordIds: [] };
-    if (!Array.isArray(legacyHistory)) throw new Error('旧牌局历史格式无效。');
-    const records = legacyHistory.map((old, index) => {
-      const parsed = legacyTime(old.time);
-      const rec = {
-        ...copy(old),
-        id: old.id || `legacy-${index}-${crypto.createHash('sha256').update(JSON.stringify(old)).digest('hex')}`,
-        day: old.day ? validDay(old.day) : dayKey(parsed),
-        time: parsed.toISOString(),
-      };
-      validateHand(rec);
-      return rec;
-    }).sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
-    for (const rec of records) {
-      if (!state.recordIds.includes(rec.id)) applyHand(state, rec, startChips);
-    }
-    // Persist even an empty migration so a later restart cannot import legacy rows again.
-    persist(state);
   }
+
+  // Reconcile even when a deployment left an existing empty scores.json.
+  if (!Array.isArray(legacyHistory)) throw new Error('旧牌局历史格式无效。');
+  const existing = new Map(Object.values(state.days).flatMap(d => d.events).filter(e => e.type === 'hand').map(e => [e.id, e]));
+  const signature = rec => JSON.stringify([rec.day, Date.parse(rec.time), rec.handNo, rec.entries.map(e => [e.name,e.change,e.chipsAfter,e.betTotal]).sort((a,b)=>a[0].localeCompare(b[0]))]);
+  const signatures = new Set([...existing.values()].map(signature));
+  const missing = [];
+  for (const [index, old] of legacyHistory.entries()) {
+    if (old.mode && old.mode !== 'normal') continue;
+    const parsed = legacyTime(old.time);
+    const rec = {...copy(old), id: old.id || `legacy-${index}-${crypto.createHash('sha256').update(JSON.stringify(old)).digest('hex')}`,
+      day: old.day ? validDay(old.day) : dayKey(parsed), time: parsed.toISOString()};
+    validateHand(rec);
+    const known = existing.get(rec.id);
+    if (known) {
+      if (signature(known) !== signature(rec)) throw new Error(`历史牌局与成绩账本冲突：${rec.id}，请检查备份。`);
+      continue;
+    }
+    if (!old.id && signatures.has(signature(rec))) continue;
+    missing.push(rec); existing.set(rec.id,rec); signatures.add(signature(rec));
+  }
+  if (missing.length) {
+    const next = {...copy(state), days:{}, recordIds:[]};
+    const grouped = Object.fromEntries(Object.entries(state.days).map(([date,day])=>[date,day.events.slice()]));
+    for (const rec of missing) (grouped[rec.day] ||= []).push({...rec,type:'hand'});
+    const affectedDays = new Set(missing.map(rec=>rec.day));
+    for (const date of Object.keys(grouped).sort()) {
+      next.days[date] = {players:[],events:[]};
+      const events = affectedDays.has(date) ? grouped[date].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)) : grouped[date];
+      for (const event of events) {
+        if (event.type === 'hand') applyHand(next,event,startChips);
+        else {
+          const player = ensurePlayer(next,date,event.name,startChips);
+          if (player.chips !== 0) throw new Error('历史补算与补分事件冲突，请检查原成绩备份。');
+          player.chips = startChips; player.rebuyCount++; player.rebuyTotal += event.amount;
+          next.days[date].events.push(copy(event));
+        }
+      }
+      for (const player of state.days[date]?.players || []) ensurePlayer(next,date,player.name,startChips);
+    }
+    validateState(next,startChips);
+    if (fs.existsSync(file)) {
+      const original = fs.readFileSync(file);
+      const backup = path.join(dataDir,`scores-before-history-${crypto.createHash('sha256').update(original).digest('hex').slice(0,16)}.json`);
+      try { fs.writeFileSync(backup,original,{flag:'wx'}); } catch (error) { if (error.code !== 'EEXIST') throw error; if (!fs.readFileSync(backup).equals(original)) throw new Error('成绩备份冲突，停止补算。'); }
+    }
+    persist(next); state = next;
+  } else if (!fs.existsSync(file)) persist(state);
 
   const today = () => dayKey(now());
   function commit(change) {
     const next = copy(state);
     change(next);
     persist(next);
-    state = next;
+    state = next; lifetimeCache = null;
   }
 
   return {
@@ -253,7 +284,20 @@ function createScoreStore({ dataDir, names, startChips = 1000, now = () => new D
     },
 
     getLifetimeResults() {
-      return names.map(name => ({ name, net: Object.values(state.days).reduce((sum, day) => sum + (day.players.find(p => p.name === name)?.net || 0), 0) }));
+      if (!lifetimeCache) {
+        const rows = new Map(names.map(name=>[name,{name,net:0,netPeak:0}]));
+        const events = Object.keys(state.days).sort().flatMap(date => state.days[date].events.filter(e=>e.type==='hand').slice().sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)));
+        for (const event of events) for (const entry of event.entries) {
+          const row = rows.get(entry.name); if (!row) continue;
+          row.net += entry.change; row.netPeak = Math.max(row.netPeak,row.net);
+        }
+        lifetimeCache = [...rows.values()];
+      }
+      return copy(lifetimeCache);
+    },
+
+    getAquariumResults() {
+      return this.getLifetimeResults().map(row=>({...row,dailyNets:Object.fromEntries(Object.entries(state.days).map(([date,day])=>[date,day.players.find(p=>p.name===row.name)?.net||0]))}));
     },
 
     getSummary(date = today()) {

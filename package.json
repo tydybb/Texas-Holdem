@@ -1,6 +1,6 @@
 {
   "name": "private-poker",
-  "version": "1.0.22",
+  "version": "1.0.24",
   "private": true,
   "description": "私人房间在线德州扑克（纯游戏筹码）",
   "main": "server.js",

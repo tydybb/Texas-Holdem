@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {createAquarium,growth,tankTier}=require('../aquarium');
+const {dayKey}=require('../scores');
 const {withServer}=require('./helpers');
 const names=['大橙子','力文','飞哥','王总','宝哥'];
 test('injuries recover at Beijing midnight, survive same-day restart, and recover after offline days',()=>fixture(dataDir=>{
@@ -34,7 +35,7 @@ test('collision size threshold injures only smaller fish; peers never take damag
  assert.deepEqual(collisionOutcome(124,100),[0,0]);
 });
 test('steering collides, knocks back, persists injury capped at three, and requires valid own control',()=>fixture(dataDir=>{
- const clock={time:100000},opts={dataDir,names,now:()=>clock.time,results:()=>[{name:names[0],net:10000}]};
+ const clock={time:100000},opts={dataDir,names,now:()=>clock.time,results:()=>[{name:names[0],net:30000,dailyNets:{'1969-12-31':30000}}]};
  const a=createAquarium(opts);
  assert.throws(()=>a.move(names[0],.5,.5),/开启控制/);assert.throws(()=>a.control('陌生鱼',true));
  a.control(names[0],true);a.control(names[1],true);assert.throws(()=>a.move(names[0],NaN,.4));
@@ -88,10 +89,10 @@ test('five pending meals survive restart, never overbook a fish, quota is charge
 test('net results and finished ranks grow fish, meals are tiny, expansion is automatic and never downgrades',()=>fixture(dataDir=>{
  const clock={time:Date.now()};let net=0;
  const tournaments=[{status:'finished',players:[{name:names[0],rank:1},{name:names[1],rank:2}]},{status:'aborted',players:[{name:names[2],rank:1}]},{status:'running',players:[{name:names[3],rank:1}]}];
- const opts={dataDir,names,now:()=>clock.time,results:()=>[{name:names[4],net}],tournaments:()=>tournaments};const a=createAquarium(opts);a.tick();
+ const opts={dataDir,names,now:()=>clock.time,results:()=>[{name:names[4],net,dailyNets:{[dayKey(new Date(clock.time-86400000))]:net}}],tournaments:()=>tournaments};const a=createAquarium(opts);a.tick();
  let s=a.snapshot(names[0]);assert.ok(s.fish[0].size>s.fish[1].size);assert.equal(s.fish[2].size,74);assert.equal(s.fish[3].size,74);assert.equal(s.fish[0].wins,1);
  assert.ok(growth(0,0,1)-growth(0,0,0)<.1);assert.equal(growth(-1000,0,0),74);
- net=1000000;clock.time+=2000;a.tick();s=a.snapshot(names[0]);assert.ok(s.tier>0);assert.equal(tankTier(s.fish.map(f=>f.size),s.tier),s.tier);
+ net=1000000;clock.time+=86400000;a.tick();s=a.snapshot(names[0]);assert.ok(s.tier>0);assert.equal(tankTier(s.fish.map(f=>f.size),s.tier),s.tier);
  const tier=s.tier;net=0;clock.time+=2000;a.tick();assert.equal(a.snapshot(names[0]).tier,tier);assert.equal(createAquarium(opts).snapshot(names[0]).tier,tier);
 }));
 test('corrupt storage is rejected and a failed save cannot consume quota',()=>fixture(dataDir=>{

@@ -14,8 +14,31 @@ function fishStage(size) {
 }
 const COLORS = ['#ffb259', '#72d9e0', '#fd8fab', '#bdabff', '#f5dd81'];
 
-function growth(net, points, meals) {
-  return 74 + 22 * Math.sqrt(Math.max(0, net) / 1000) + 10 * Math.sqrt(Math.max(0, points)) + 0.08 * Math.log1p(meals);
+const XP_THRESHOLDS = [0,100,300,700,1500,3100,6300];
+const xpRound = value => Math.round(value * 100) / 100;
+function experienceSize(xp) {
+  xp = Math.max(0,xp);
+  const index = Math.floor(Math.log2(xp / 100 + 1));
+  const base = 100 * (2 ** index - 1), span = 100 * 2 ** index;
+  return BASE_SIZE * 1.2 ** index * (1 + .2 * (xp - base) / span);
+}
+function sizeExperience(size) {
+  const index = Math.max(0,Math.floor(Math.log(Math.max(BASE_SIZE,size)/BASE_SIZE)/Math.log(1.2)+1e-10));
+  return 100*(2**index-1) + 100*2**index*(size/(BASE_SIZE*1.2**index)-1)/.2;
+}
+function tournamentExperience(matches,name) {
+  let xp=0;const seen=new Set();
+  for (const match of matches) {
+    if(match.status!=='finished'||match.players.length<2)continue;
+    if(match.id){if(seen.has(match.id))continue;seen.add(match.id);}
+    const rank=match.players.find(p=>p.name===name)?.rank;
+    if(!Number.isInteger(rank)||rank<1||rank>match.players.length)continue;
+    xp += (rank===1?50:rank===2?25:rank===3?10:5)*(match.players.length===2?.5:1);
+  }
+  return xp;
+}
+function growth(net, tournamentXp, meals) {
+  return experienceSize(Math.max(0,net)/100 + tournamentXp + meals*.1);
 }
 function tankTier(sizes, previous = 0) {
   let tier = previous;
@@ -23,7 +46,7 @@ function tankTier(sizes, previous = 0) {
   return tier;
 }
 function collisionOutcome(a, b) { return a >= b * 1.25 ? [0, 1] : b >= a * 1.25 ? [1, 0] : [0, 0]; }
-function createAquarium({ dataDir, names, results = () => [], tournaments = () => [], now = Date.now }) {
+function createAquarium({ dataDir, names, results = () => [], tournaments = () => [], pendingDay = () => null, now = Date.now }) {
   const file = path.join(dataDir, 'aquarium.json');
   let state = { version: 1, tier: 0, meals: Object.fromEntries(names.map(n => [n, 0])), days: {}, foods: [] };
   if (fs.existsSync(file)) {
@@ -32,6 +55,15 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
     if (state.foods.some(f => !names.includes(f.fish) || !Number.isFinite(f.x) || !Number.isFinite(f.y) || f.x < 0.12 || f.x > 0.88 || f.y < 0.12 || f.y > 0.88) || new Set(state.foods.map(f => f.fish)).size !== state.foods.length) throw new Error('鱼食存档无效');
     for (const day of Object.values(state.days)) for (const ids of Object.values(day)) if (!Array.isArray(ids) || ids.length > DAILY_LIMIT || ids.some(id => typeof id !== 'string')) throw new Error('投喂存档无效');
   }
+  const legacyWithoutPeak = fs.existsSync(file) && !state.growthPeaks;
+  const needsExperienceMigration = state.experience?.version !== 2;
+  if(needsExperienceMigration && fs.existsSync(file)) {
+    const original=fs.readFileSync(file), backup=path.join(dataDir,`aquarium-before-experience-${crypto.createHash('sha256').update(original).digest('hex').slice(0,16)}.json`);
+    try{fs.writeFileSync(backup,original,{flag:'wx'});}catch(error){if(error.code!=='EEXIST')throw error;if(!fs.readFileSync(backup).equals(original))throw new Error('鱼缸备份冲突，停止迁移');}
+  }
+  if (state.experience && ![1,2].includes(state.experience.version)) throw new Error('鱼缸经验版本无效');
+  if(needsExperienceMigration)state.experience={version:2,dailyNets:Object.fromEntries(names.map(n=>[n,{}])),tournamentXp:state.experience?.tournamentXp||Object.fromEntries(names.map(n=>[n,0]))};
+  if(names.some(n=>!state.experience.dailyNets?.[n]||!Number.isFinite(state.experience.tournamentXp?.[n])||state.experience.tournamentXp[n]<0||Object.entries(state.experience.dailyNets[n]).some(([day,net])=>!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(net))))throw new Error('鱼缸经验存档无效');
   state.injuries ||= Object.fromEntries(names.map(n => [n, 0]));
   state.growthPeaks ||= Object.fromEntries(names.map(n => [n, BASE_SIZE]));
   if(names.some(n=>!Number.isFinite(state.growthPeaks[n])||state.growthPeaks[n]<BASE_SIZE))throw new Error('鱼缸成长存档无效');
@@ -50,31 +82,56 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
     const today=dayKey(new Date(now()));
     if(today>state.injuryDay)commit(next=>{next.injuryDay=today;for(const name of names)next.injuries[name]=0;});
   }
-  recoverDaily();
   const fish = names.map((name, i) => ({ name, x: 0.2 + (i % 3) * 0.28, y: 0.28 + Math.floor(i / 3) * 0.42, angle: i * 1.2, eatenAt: 0, color: COLORS[i % COLORS.length] }));
-  let last = now(), lastStats = -Infinity, metrics = [], failure = null;
+  let last = now(), lastStats = -Infinity, metrics = [], failure = null, lastStatsDay = null, lastPendingDay = undefined, migrated = !needsExperienceMigration;
   function refresh() {
-    if (now() - lastStats < 1000 && metrics.length) return;
+    const today=dayKey(new Date(now()));
+    if (pendingDay()===lastPendingDay && today===lastStatsDay && now() - lastStats < 1000 && metrics.length) return;
     const rows = results(), matches = tournaments();
     metrics = names.map(name => {
-      const net = rows.find(row => row.name === name)?.net || 0;
+      const row = rows.find(row => row.name === name), net = row?.net || 0, netPeak=Math.max(0,net,row?.netPeak||0);
       let points = 0, wins = 0;
       for (const match of matches) {
         if (match.status !== 'finished') continue;
         const p = match.players.find(p => p.name === name);
         if (p?.rank > 0 && p.rank <= match.players.length) { points += (match.players.length - p.rank + 1) / match.players.length * 4; if (p.rank === 1) wins++; }
       }
-      return { name, net, points, wins };
+      return { name, net, netPeak, dailyNets:row?.dailyNets||{}, todayNet:row?.dailyNets?.[today]||0, points, wins, tournamentExperience:tournamentExperience(matches,name) };
     });
-    lastStats = now();
+    lastStats = now(); lastStatsDay=today; lastPendingDay=pendingDay();
   }
+  function dailyNetTotal(experience,name){return Object.values(experience.dailyNets[name]).reduce((sum,net)=>sum+Math.max(0,net),0);}
   function sizes() { return names.map(name => state.growthPeaks[name]); }
   function upgrade() {
     refresh();
-    const peaks=Object.fromEntries(metrics.map(m=>[m.name,Math.max(state.growthPeaks[m.name],growth(m.net,m.points,state.meals[m.name]))]));
+    const experience = structuredClone(state.experience);
+    const today=dayKey(new Date(now())),pending=pendingDay();
+    for(const m of metrics){
+      for(const [date,net] of Object.entries(m.dailyNets)){
+        if(date>=today||date===pending||Object.hasOwn(experience.dailyNets[m.name],date))continue;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isSafeInteger(net))throw new Error('每日经验成绩无效');
+        experience.dailyNets[m.name][date]=net;
+      }
+      experience.tournamentXp[m.name] = Math.max(experience.tournamentXp[m.name],m.tournamentExperience);
+    }
+    const peaks=Object.fromEntries(metrics.map(m=>{
+      const oldSize = legacyWithoutPeak && !migrated ? 74+22*Math.sqrt(Math.max(0,m.net)/1000)+10*Math.sqrt(m.points)+.08*Math.log1p(state.meals[m.name]) : state.growthPeaks[m.name];
+      return [m.name,Math.max(oldSize,growth(dailyNetTotal(experience,m.name),experience.tournamentXp[m.name],state.meals[m.name]))];
+    }));
     const tier = tankTier(Object.values(peaks), state.tier);
-    if (tier > state.tier || names.some(n=>peaks[n]>state.growthPeaks[n]) || !fs.existsSync(file)) commit(next => { next.tier = tier; next.growthPeaks=peaks; });
+    if (!migrated || tier > state.tier || names.some(n=>peaks[n]>state.growthPeaks[n]||Object.keys(experience.dailyNets[n]).length!==Object.keys(state.experience.dailyNets[n]).length||experience.tournamentXp[n]!==state.experience.tournamentXp[n]) || !fs.existsSync(file)) {
+      commit(next => { next.tier = tier; next.growthPeaks=peaks; next.experience=experience; }); migrated=true;
+    }
   }
+  function progress(name,size){
+    const dailyExperience=xpRound(dailyNetTotal(state.experience,name)/100), tournamentXp=state.experience.tournamentXp[name], feedingExperience=xpRound(state.meals[name]*.1);
+    const experience=xpRound(dailyExperience+tournamentXp+feedingExperience), stage=fishStage(size);
+    const nextExperience=stage.level<7?XP_THRESHOLDS[stage.level]:null;
+    return {experience,dailyExperience,tournamentExperience:tournamentXp,feedingExperience,settledThrough:Object.keys(state.experience.dailyNets[name]).sort().at(-1)||null,pendingDailyExperience:xpRound(Math.max(0,metrics.find(m=>m.name===name)?.todayNet||0)/100),nextExperience,
+      remainingExperience:nextExperience===null?0:xpRound(Math.max(0,nextExperience-experience)),
+      catchUpExperience:Math.ceil(Math.max(0,sizeExperience(size)-experience-1e-8)*100)/100};
+  }
+
   function tick() {
     const time = now(), dt = Math.max(0, Math.min(0.5, (time - last) / 1000)); last = time;
     try {
@@ -93,8 +150,8 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
         if (distance > 0.002) { f.angle = Math.atan2(dy, dx); f.x += dx / distance * step; f.y += dy / distance * step; }
         if (food && target.age >= 700 && distance < 0.025) {
           commit(next => {
-            const before=next.meals[f.name]++;
-            next.growthPeaks[f.name] += .08 * (Math.log1p(before+1)-Math.log1p(before));
+            next.meals[f.name]++;
+            next.growthPeaks[f.name] = Math.max(next.growthPeaks[f.name],growth(dailyNetTotal(next.experience,f.name),next.experience.tournamentXp[f.name],next.meals[f.name]));
             next.foods = next.foods.filter(p => p.id !== food.id);
           });
           f.eatenAt = time;
@@ -130,6 +187,7 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
     } catch { failure = '鱼缸存档暂时无法保存，投喂已暂停'; }
   }
   upgrade();
+  recoverDaily();
   return {
     tick,
     control(name, enabled) {
@@ -162,8 +220,8 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
     snapshot(name) {
       refresh(); const day = dayKey(new Date(now())), lengths = sizes();
       return { type: 'aquarium-state', serverTime: now(), day, limit: DAILY_LIMIT, remaining: DAILY_LIMIT - (state.days[day]?.[name]?.length || 0), tier: state.tier, error: failure,
-        fish: fish.map((f,i) => ({ ...f, ...metrics[i], size: lengths[i], ...fishStage(lengths[i]), meals: state.meals[f.name], injuries:state.injuries[f.name], controlled:controls.has(f.name) })), foods: structuredClone(state.foods) };
+        fish: fish.map((f,i) => ({ ...f, ...Object.fromEntries(Object.entries(metrics[i]).filter(([key])=>key!=='dailyNets')), size: lengths[i], ...fishStage(lengths[i]), ...progress(f.name,lengths[i]), meals: state.meals[f.name], injuries:state.injuries[f.name], controlled:controls.has(f.name) })), foods: structuredClone(state.foods) };
     }
   };
 }
-module.exports = { createAquarium, growth, tankTier, collisionOutcome, fishStage, BASE_SIZE, LEVEL_KEYS };
+module.exports = { createAquarium, growth, tankTier, collisionOutcome, fishStage, BASE_SIZE, LEVEL_KEYS, XP_THRESHOLDS, experienceSize, tournamentExperience };
