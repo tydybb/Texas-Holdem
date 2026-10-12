@@ -45,7 +45,17 @@ function tankTier(sizes, previous = 0) {
   while (Math.max(...sizes) > 500 * 1.5 ** tier * 0.25 || sizes.reduce((sum, size) => sum + size * size * 0.4, 0) > (500 * 1.5 ** tier) ** 2 * 0.16) tier++;
   return tier;
 }
-function collisionOutcome(a, b) { return a >= b * 1.25 ? [0, 1] : b >= a * 1.25 ? [1, 0] : [0, 0]; }
+function collisionOutcome(a, b) {
+  const levelA=fishStage(a).level,levelB=fishStage(b).level;
+  if(levelA!==levelB)return levelA>levelB?[0,1]:[1,0];
+  return a >= b * 1.25 ? [0, 1] : b >= a * 1.25 ? [1, 0] : [0, 0];
+}
+function collisionPush(a,b){
+  const levelA=fishStage(a).level,levelB=fishStage(b).level;
+  if(levelA!==levelB)return levelA>levelB?[0,1]:[1,0];
+  const damage=collisionOutcome(a,b);
+  return damage.some(Boolean)?damage:[1,1];
+}
 function createAquarium({ dataDir, names, results = () => [], tournaments = () => [], pendingDay = () => null, now = Date.now }) {
   const file = path.join(dataDir, 'aquarium.json');
   let state = { version: 1, tier: 0, meals: Object.fromEntries(names.map(n => [n, 0])), days: {}, foods: [] };
@@ -159,15 +169,16 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
       }
       const hits=[];
       for(let i=0;i<fish.length;i++)for(let j=i+1;j<fish.length;j++){
-        const a=fish[i],b=fish[j],key=i+':'+j;
+        const a=fish[i],b=fish[j],key=i+':'+j, movable=collisionPush(lengths[i],lengths[j]);
         const radius=Math.max(.018,lengths[i]*.32/(500*1.5**state.tier))+Math.max(.018,lengths[j]*.32/(500*1.5**state.tier));
         let dx=b.x-a.x,dy=b.y-a.y,distance=Math.hypot(dx,dy);
         const old=contacts.get(key);
         if(old){
           if(distance>radius*1.6&&time-old>1800)contacts.delete(key);
           else if(distance<radius){
-            const ux=distance>.001?dx/distance:1,uy=distance>.001?dy/distance:0,push=(radius-distance)/2+.002;
-            a.x=clamp(a.x-ux*push);a.y=clamp(a.y-uy*push);b.x=clamp(b.x+ux*push);b.y=clamp(b.y+uy*push);
+            const ux=distance>.001?dx/distance:1,uy=distance>.001?dy/distance:0,push=(radius-distance)/(movable[0]+movable[1])+.002;
+            if(movable[0]){a.x=clamp(a.x-ux*push);a.y=clamp(a.y-uy*push);}
+            if(movable[1]){b.x=clamp(b.x+ux*push);b.y=clamp(b.y+uy*push);}
           }
           continue;
         }
@@ -178,8 +189,9 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
         const damage=collisionOutcome(lengths[i],lengths[j]);hits.push({a,b,damage});contacts.set(key,time);
         if(distance<.001){dx=1;dy=0;distance=1;}
         const push=radius*.7+.035,ux=dx/distance,uy=dy/distance;
-        a.x=clamp(a.x-ux*push);a.y=clamp(a.y-uy*push);b.x=clamp(b.x+ux*push);b.y=clamp(b.y+uy*push);
-        a.bumpAt=b.bumpAt=time;a.stunnedUntil=b.stunnedUntil=time+550;
+        if(movable[0]){a.x=clamp(a.x-ux*push);a.y=clamp(a.y-uy*push);}
+            if(movable[1]){b.x=clamp(b.x+ux*push);b.y=clamp(b.y+uy*push);}
+        for(const [index,f] of [a,b].entries()){if(movable[index]){f.bumpAt=time;f.stunnedUntil=time+550;}if(damage[index])f.hurtAt=time;}
       }
       if(hits.some(h=>h.damage.some(Boolean)))commit(next=>{for(const {a,b,damage} of hits){next.injuries[a.name]=Math.min(3,next.injuries[a.name]+damage[0]);next.injuries[b.name]=Math.min(3,next.injuries[b.name]+damage[1]);}});
       upgrade();
@@ -224,4 +236,4 @@ function createAquarium({ dataDir, names, results = () => [], tournaments = () =
     }
   };
 }
-module.exports = { createAquarium, growth, tankTier, collisionOutcome, fishStage, BASE_SIZE, LEVEL_KEYS, XP_THRESHOLDS, experienceSize, tournamentExperience };
+module.exports = { createAquarium, growth, tankTier, collisionOutcome, fishStage, BASE_SIZE, LEVEL_KEYS, XP_THRESHOLDS, experienceSize, tournamentExperience, collisionPush };

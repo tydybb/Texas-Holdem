@@ -54,7 +54,7 @@
     const chasing=state.foods.some(food=>food.fish===f.name);
     p.phase+=dt*pose.slowing/(reduced.matches?430:chasing?120:210);
     const phase=p.phase;
-    renderEntries.push({...f,renderX:x,renderY:y,renderLength:len});
+    renderEntries.push({...f,renderX:x,renderY:y,renderLength:len,hitAge:f.bumpAt?state.serverTime+performance.now()-receipt-f.bumpAt:Infinity,reducedMotion:reduced.matches});
     // Never substitute a different species while the authoritative model loads.
     if(!renderer3d?.has(f.name,f.modelKey||'8m'))return;
     if(f.controlled){ctx.strokeStyle=f.name===me?'#fff0af':'#bce8ec66';ctx.lineWidth=1.5;ctx.setLineDash([3,4]);ctx.beginPath();ctx.ellipse(x,y,len*.65,len*.4,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}

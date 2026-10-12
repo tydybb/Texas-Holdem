@@ -32,7 +32,10 @@ test('collision size threshold injures only smaller fish; peers never take damag
  const {collisionOutcome}=require('../aquarium');
  assert.deepEqual(collisionOutcome(125,100),[0,1]);
  assert.deepEqual(collisionOutcome(100,125),[1,0]);
- assert.deepEqual(collisionOutcome(124,100),[0,0]);
+ assert.deepEqual(collisionOutcome(88.8,74),[0,1]);
+ assert.deepEqual(collisionOutcome(74,88.8),[1,0]);
+ assert.deepEqual(collisionOutcome(80,74),[0,0]);
+ assert.deepEqual(collisionOutcome(300,240),[0,1]);
 });
 test('steering collides, knocks back, persists injury capped at three, and requires valid own control',()=>fixture(dataDir=>{
  const clock={time:100000},opts={dataDir,names,now:()=>clock.time,results:()=>[{name:names[0],net:30000,dailyNets:{'1969-12-31':30000}}]};
@@ -118,4 +121,14 @@ test('gateway aquarium requires hall identity, synchronizes food, restores view 
   const invalid=r.mark();r.send({type:'aquarium-feed',id:'outside_1',x:.4,y:.5});await r.wait(m=>m.type==='error','outside aquarium',3000,invalid);
   r.send({type:'enter-room',room:'normal'});await r.wait(m=>m.type==='joined');assert.equal((await server.fetchJson('/api/scores')).events.length,0);
  });
+});
+
+test('lower level cannot displace higher level, including sustained contact',()=>fixture(dataDir=>{
+ let time=100000;const a=createAquarium({dataDir,names:['big','small'],now:()=>time,results:()=>[{name:'big',net:10000,dailyNets:{'1969-12-31':10000}}]});
+ a.control('big',true);a.control('small',true);const big=a.snapshot('big').fish[0];
+ for(let i=0;i<45;i++){time+=100;a.move('small',big.x,big.y);a.tick();const f=a.snapshot('big').fish[0];assert.equal(f.x,big.x);assert.equal(f.y,big.y);assert.equal(f.bumpAt,undefined);}
+ const small=a.snapshot('big').fish[1];assert.ok(small.hurtAt>0);assert.ok(small.bumpAt>0);assert.equal(small.injuries,1);
+}));
+test('collision push priority uses level first and keeps peers symmetric',()=>{
+ const {collisionPush}=require('../aquarium');assert.deepEqual(collisionPush(88.8,88.7),[0,1]);assert.deepEqual(collisionPush(88.7,88.8),[1,0]);assert.deepEqual(collisionPush(74,74),[1,1]);
 });

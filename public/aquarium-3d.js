@@ -49,7 +49,14 @@ export async function createAquarium3D(host){
     a.mixer.update(dt*(f.controlled?1.4:1));
     if(a.injury!==(f.injuries||0)){try{if(f.injuries&&!a.bandages){a.wrapper.position.set(0,0,0);a.wrapper.scale.setScalar(1);a.wrapper.rotation.set(0,0,0);a.mixer.setTime(0);a.bandages=createModelBandages(a.wrapper,a.root,a.definition);}a.bandages?.setLevel(f.injuries||0);a.injury=f.injuries||0;}catch{host.dataset.bandageError='包扎显示暂不可用';}}
     a.wrapper.position.set(f.renderX,height-f.renderY,0);a.wrapper.scale.setScalar(f.renderLength/2.4);
-    a.wrapper.rotation.set(0,a.yaw,0);a.wrapper.rotateZ(Math.sin(f.angle)*.2);a.bandages?.update();
+    a.wrapper.rotation.set(0,a.yaw,0);a.wrapper.rotateZ(Math.sin(f.angle)*.2);
+    // A short additive recoil follows the server hit timestamp; it never changes shared positions.
+    if(f.hitAge>=0&&f.hitAge<650&&!f.reducedMotion){
+      const fade=1-f.hitAge/650,wave=Math.sin(f.hitAge/45)*fade;
+      a.wrapper.rotateZ(wave*.22);a.wrapper.position.y+=wave*f.renderLength*.045;
+      a.wrapper.scale.y*=1-Math.sin(Math.PI*f.hitAge/650)*.09;
+    }
+    a.bandages?.update();
    }
    renderer.render(scene,camera);host.dataset.renderFrames=String(Number(host.dataset.renderFrames||0)+1);
   },
