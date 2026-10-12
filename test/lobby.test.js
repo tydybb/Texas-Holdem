@@ -78,3 +78,44 @@ for (const room of ['cash','tournament']) test(`${room} waits for every player t
  c.send({type:'ready',handNo:0});const started=await a.waitState(s=>s.phase==='preflop');assert.equal(started.players.filter(p=>p.inHand).length,3);
  });
 });
+
+test('tournament disconnect deadline survives settlement and removes player from the next hand',async()=>{
+ await withServer({lobby:true,env:{START_DELAY_MS:'20',TOURNAMENT_DISCONNECT_KICK_MS:'600',ACTION_TIMEOUT_MS:'10000'}},async server=>{
+  const clients=await Promise.all(['大橙子','力文','飞哥'].map(n=>server.connect(n)));
+  for(const c of clients)await enter(c,'tournament');
+  for(const c of clients)c.send({type:'ready',handNo:0});
+  const a=clients[0]; const started=await a.waitState(s=>s.phase==='preflop');
+  const offline=clients.find(c=>player(started,c.name).seat===started.toAct);
+  const observers=clients.filter(c=>c!==offline);offline.close();
+  await observers[0].waitState(s=>player(s,offline.name)?.connected===false);
+  // One remaining player folds; then the disconnected player times out and folds.
+  const departed=await observers[0].waitState(s=>player(s,offline.name)?.departed===true,'disconnect removed',3000);
+  assert.equal(player(departed,offline.name).folded,true);
+  const stop=autoPlay(observers,()=>({action:'fold'}));
+  const settled=await observers[0].waitState(s=>s.phase==='settlement');stop();
+  assert.equal(player(settled,offline.name).departed,true);
+  await confirmNext(observers,settled.handNo);
+  const next=await observers[0].waitState(s=>s.handNo>settled.handNo&&s.phase==='preflop');
+  assert.equal(player(next,offline.name),undefined);
+ });
+});
+
+test('tournament disconnect still expires after hand settlement and reconnect cancels it',async()=>{
+ await withServer({lobby:true,env:{START_DELAY_MS:'20',TOURNAMENT_DISCONNECT_KICK_MS:'700',ACTION_TIMEOUT_MS:'10000'}},async server=>{
+  const a=await server.connect('大橙子'),b=await server.connect('力文');
+  await enter(a,'tournament');await enter(b,'tournament');a.send({type:'ready',handNo:0});b.send({type:'ready',handNo:0});
+  const s=await a.waitState(s=>s.phase==='preflop');
+  const actor=player(s,a.name).seat===s.toAct?a:b,other=actor===a?b:a;
+  other.close();await actor.waitState(s=>player(s,other.name)?.connected===false);
+  actor.send({type:'action',action:'fold'});
+  await actor.waitState(s=>s.phase==='settlement');
+  await actor.waitState(s=>player(s,other.name)?.departed===true,'settlement timeout',3000);
+ });
+ await withServer({lobby:true,env:{TOURNAMENT_DISCONNECT_KICK_MS:'200'}},async server=>{
+  const a=await server.connect('大橙子'),b=await server.connect('力文');await enter(a,'tournament');await enter(b,'tournament');
+  a.close();await b.waitState(s=>player(s,a.name)?.connected===false);
+  const recovered=await server.connect();recovered.send({type:'rejoin',token:a.token});
+  await recovered.waitState(s=>s.room==='tournament');await delay(350);
+  assert.equal(player(b.state,a.name).connected,true);assert.equal(player(b.state,a.name).departed,false);
+ });
+});

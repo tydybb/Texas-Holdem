@@ -28,6 +28,7 @@ function duration(name, fallback) {
 }
 const ACTION_TIMEOUT_MS = duration('ACTION_TIMEOUT_MS', 60000);
 const DISCONNECT_KICK_MS = duration('DISCONNECT_KICK_MS', 10000);
+const TOURNAMENT_DISCONNECT_KICK_MS = duration('TOURNAMENT_DISCONNECT_KICK_MS', 60000);
 const IDLE_KICK_MS = duration('IDLE_KICK_MS', 300000);
 const START_DELAY_MS = duration('START_DELAY_MS', 3000);
 const TOURNAMENT_BLIND_MS = Math.max(1, duration('TOURNAMENT_BLIND_MS', BLIND_INTERVAL_MS));
@@ -269,6 +270,7 @@ function startHand() {
   try { seatSpectators(openingDay); refreshDailyBalances(openingDay); }
   catch (error) { failPersistence(error); return; }
   const eligible = eligiblePlayers();
+  const previousBigBlind = handParticipants.find(p => p.isBB)?.seat;
   for (const p of seatedPlayers()) {
     p.inHand = false; p.hole = null; p.bet = 0; p.totalBet = 0; p.refunded = 0; p.folded = false;
     p.allin = false; p.isDealer = false; p.isSB = false; p.isBB = false;
@@ -290,9 +292,16 @@ function startHand() {
   for (const p of seatedPlayers()) if (!p.connected) scheduleDisconnect(p);
   deck = shuffleDeck(); logLines = []; handParticipants = eligible;
   dealerSeat = nextSeatAmong(eligible, dealerSeat);
+  // On transition to heads-up, the previous BB becomes the button/SB when
+  // still eligible, so that player does not pay the big blind twice in a row.
+  if (eligible.length === 2 && eligible.some(p => p.seat === previousBigBlind)) dealerSeat = previousBigBlind;
   for (const p of eligible) {
-    p.startingChips = p.chips; p.inHand = true; p.hasActed = false; p.actedAtBet = null; p.hole = [deck.pop(), deck.pop()];
+    p.startingChips = p.chips; p.inHand = true; p.hasActed = false; p.actedAtBet = null; p.hole = [];
   }
+  // Deal one card at a time clockwise, starting left of the button (BB heads-up).
+  const dealOrder = [...eligible].sort((a, b) =>
+    ((a.seat - dealerSeat + MAX_SEATS - 1) % MAX_SEATS) - ((b.seat - dealerSeat + MAX_SEATS - 1) % MAX_SEATS));
+  for (let round = 0; round < 2; round++) for (const p of dealOrder) p.hole.push(deck.pop());
   const sbSeat = eligible.length === 2 ? dealerSeat : nextSeatAmong(eligible, dealerSeat);
   const bbSeat = nextSeatAmong(eligible, sbSeat);
   seatPlayer(dealerSeat).isDealer = true; seatPlayer(sbSeat).isSB = true; seatPlayer(bbSeat).isBB = true;
@@ -498,7 +507,7 @@ function finishHand(results) {
   for (const p of handParticipants) p.inHand = false;
   for (const p of seatedPlayers()) {
     p.nextConfirmed = false;
-    clearTimeout(p.disconnectTimer); p.disconnectTimer = null;
+    if (!tournament && kind !== 'tournament') { clearTimeout(p.disconnectTimer); p.disconnectTimer = null; }
     clearTimeout(p.idleTimer); p.idleTimer = null;
   }
   if (applyModeSwitch()) return;
@@ -598,13 +607,17 @@ function removePlayer(token, reason) {
 }
 
 function scheduleDisconnect(p) {
+  const tournamentRoom = !!tournament || kind === 'tournament';
+  // Keep the original deadline when a hand starts or ends while disconnected.
+  if (tournamentRoom && p.disconnectTimer) return;
   clearTimeout(p.disconnectTimer); p.disconnectTimer = null;
-  if (tournament) return;
-  if (phase === 'settlement' && players.get(p.token) === p) return;
+  if (!tournamentRoom && phase === 'settlement' && players.get(p.token) === p) return;
   p.disconnectTimer = setTimeout(() => {
-    if (phase === 'settlement' && players.get(p.token) === p) return;
+    p.disconnectTimer = null;
+    if (p.connected) return;
+    if (!tournamentRoom && phase === 'settlement' && players.get(p.token) === p) return;
     removePlayer(p.token, '断线超时，已离开牌桌');
-  }, DISCONNECT_KICK_MS);
+  }, tournamentRoom ? TOURNAMENT_DISCONNECT_KICK_MS : DISCONNECT_KICK_MS);
 }
 
 function publicHistoryRecord(record) {

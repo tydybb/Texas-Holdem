@@ -870,3 +870,31 @@ test('daily result cards distinguish pot winners from net profit and preserve in
  const b=browser();vm.runInContext(`scoreData={players:[],events:[{type:'hand',handNo:1,board:[],winners:[{name:'宝哥',win:20},{name:'力文',win:200}],entries:[{name:'宝哥',change:-80,betTotal:100,chipsAfter:920},{name:'力文',change:180,betTotal:20,chipsAfter:1180},{name:'飞哥',change:0,betTotal:10,refund:10,chipsAfter:1000}]}]};renderScores()`,b.ctx);
  const html=b.get('hist-list').innerHTML;assert.match(html,/outcome-loss pot-winner/);assert.match(html,/赢得部分底池/);assert.match(html,/outcome-win pot-winner/);assert.match(html,/outcome-even/);assert.match(html,/剩余 <b>920/);assert.match(html,/投入 <b>20/);assert.match(html,/退回 <b>10/);assert.doesNotMatch(html,/class="entries"/);
 });
+
+test('deal animation begins left of dealer and completes each round before the next', () => {
+  const b=browser(); seated(b); b.receive(state({phase:'waiting',handNo:0,toAct:null}));
+  const s=state(); s.players[0].isDealer=true;
+  s.players[4]={seat:4,name:'力文',chips:1000,bet:0,connected:true,inHand:true,cardCount:2,cards:null};
+  b.receive(s);
+  const own=b.get('my-cards').querySelectorAll('.pcard');
+  const other=b.get('.table-outer').querySelectorAll('.seat').find(x=>x.dataset.seat==='4').querySelectorAll('.pcard');
+  assert.deepEqual([other[0],own[0],other[1],own[1]].map(c=>c.animations[0].options.delay),[0,65,130,195]);
+});
+
+test('departed tournament seat displays exited status ahead of rank and previous action',()=>{
+ const b=browser();seated(b);const s=state({mode:'tournament',phase:'settlement',toAct:null,tournament:{status:'running',players:[],level:1,target:{level:1}}});
+ s.players[1]={seat:1,name:'力文',chips:100,bet:0,departed:true,connected:false,tournamentRank:3,folded:true,lastAction:{action:'fold'}};
+ b.receive(s);assert.match(vm.runInContext('seatNodes.get(1).info.innerHTML',b.ctx),/已退出/);
+});
+
+test('adaptive seats keep clockwise order with two facing, three corners, four opponents across',()=>{
+ const b=browser();seated(b);
+ for(const [seats,expected] of [[[0,4],[0,3]],[[0,2,5],[0,2,4]],[[0,1,3,5],[0,2,3,4]],[[0,1,2,4,5],[0,1,2,4,5]]]) {
+  const s=state();s.players=s.players.map(p=>seats.includes(p.seat)?{seat:p.seat,name:'玩家'+p.seat,isYou:p.seat===0,connected:true,chips:1000,bet:0}: {seat:p.seat,empty:true});
+  b.receive(s);
+  assert.deepEqual(seats.map(seat=>vm.runInContext(`visualIndex(${seat})`,b.ctx)),expected);
+ }
+ vm.runInContext('mySeat=3',b.ctx);
+ const s=state();s.players=s.players.map(p=>[1,3,5].includes(p.seat)?{seat:p.seat,name:'玩家'+p.seat,connected:true,chips:1000,bet:0}:{seat:p.seat,empty:true});b.receive(s);
+ assert.deepEqual([3,5,1].map(seat=>vm.runInContext(`visualIndex(${seat})`,b.ctx)),[0,2,4]);
+});

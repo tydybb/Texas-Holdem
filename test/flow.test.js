@@ -401,6 +401,11 @@ function controlledBetting({ current = 60, minimum = 40, actors }) {
     };
     globalThis.snapshot = () => publicStateFor(null);
     globalThis.restart = () => { startHand(); return publicStateFor(null); };
+    globalThis.dealFixture = (previousDealer) => {
+      phase = 'waiting'; dealerSeat = previousDealer;
+      shuffleDeck = () => Array.from({ length: 52 }, (_, id) => id);
+      startHand(); return publicStateFor(null);
+    };
     globalThis.blind = (seat, amount, action) => { postBlind(seatPlayer(seat), amount, action); return publicStateFor(null); };
   `, context);
   const errors = [];
@@ -416,6 +421,7 @@ function controlledBetting({ current = 60, minimum = 40, actors }) {
     errors, participants,
     act: (action, amount) => clone(context.perform(action, amount)),
     state: () => clone(context.snapshot()), restart: () => clone(context.restart()),
+    deal: previousDealer => clone(context.dealFixture(previousDealer)),
     blind: (seat, amount, action) => clone(context.blind(seat, amount, action)),
   };
 }
@@ -1124,4 +1130,54 @@ test('folded player selectively reveals only their own cards at settlement and r
     const next=await other.waitState(s=>s.handNo===2&&active(s));
     assert.deepEqual(next.voluntaryReveals,[]);assert.equal(player(next,actor.name).cards,null);
   });
+});
+
+test('clockwise dealing skips empty seats and distributes two rounds from left of button', () => {
+  const table = controlledBetting({ current: 0, actors: [{seat: 0}, {seat: 2}, {seat: 5}] });
+  let s = table.deal(5);
+  assert.equal(occupied(s).find(p => p.isDealer).seat, 0);
+  assert.equal(occupied(s).find(p => p.isSB).seat, 2);
+  assert.equal(occupied(s).find(p => p.isBB).seat, 5);
+  assert.deepEqual(table.participants.map(p => Array.from(p.hole)), [[49,46],[51,48],[50,47]]);
+  assert.equal(s.toAct, 0);
+  s = table.act('call'); assert.equal(s.toAct, 2);
+  s = table.act('call'); assert.equal(s.toAct, 5);
+  s = table.act('check'); assert.equal(s.phase, 'flop'); assert.equal(s.toAct, 2);
+  for (const phase of ['turn', 'river']) {
+    s = table.act('check'); assert.equal(s.toAct, 5);
+    s = table.act('check'); assert.equal(s.toAct, 0);
+    s = table.act('check'); assert.equal(s.phase, phase); assert.equal(s.toAct, 2);
+  }
+  s = table.deal(0); assert.equal(occupied(s).find(p => p.isDealer).seat, 2);
+  assert.deepEqual(table.participants.map(p => Array.from(p.hole)), [[50,47],[49,46],[51,48]]);
+});
+
+test('heads up deals big blind first, button acts first preflop and last on every later street', () => {
+  const table = controlledBetting({ current: 0, actors: [{seat: 1}, {seat: 4}] });
+  let s = table.deal(4);
+  assert.equal(occupied(s).find(p => p.isDealer).seat, 1);
+  assert.equal(occupied(s).find(p => p.isSB).seat, 1);
+  assert.equal(occupied(s).find(p => p.isBB).seat, 4);
+  assert.deepEqual(table.participants.map(p => Array.from(p.hole)), [[50,48],[51,49]]);
+  assert.equal(s.toAct, 1);
+  s = table.act('call'); assert.equal(s.toAct, 4);
+  s = table.act('check'); assert.equal(s.phase, 'flop'); assert.equal(s.toAct, 4);
+  for (const phase of ['turn', 'river']) {
+    s = table.act('check'); assert.equal(s.toAct, 1);
+    s = table.act('check'); assert.equal(s.phase, phase); assert.equal(s.toAct, 4);
+  }
+  s = table.deal(1); assert.equal(occupied(s).find(p => p.isDealer).seat, 4);
+  assert.equal(occupied(s).find(p => p.isSB).seat, 4); assert.equal(s.toAct, 4);
+  assert.deepEqual(table.participants.map(p => Array.from(p.hole)), [[51,49],[50,48]]);
+});
+
+test('transition from three players to heads-up avoids charging the surviving big blind twice', () => {
+  const table = controlledBetting({ current: 0, actors: [{seat:0},{seat:2},{seat:5}] });
+  table.deal(5);
+  table.participants[0].chips=0;
+  const s=table.deal(0);
+  assert.equal(occupied(s).find(p=>p.isDealer).seat,5);
+  assert.equal(occupied(s).find(p=>p.isSB).seat,5);
+  assert.equal(occupied(s).find(p=>p.isBB).seat,2);
+  assert.equal(s.toAct,5);
 });

@@ -83,8 +83,11 @@ function animateCard(card, event, order) {
 function animateNewCards(plan) {
   if (plan.hand) {
     let order = 0;
+    const dealer = state.players.find(player => player.isDealer)?.seat;
+    const dealOrder = [...state.players];
+    if (Number.isInteger(dealer)) dealOrder.sort((a, b) => ((a.seat - dealer + 5) % 6) - ((b.seat - dealer + 5) % 6));
     for (let cardIndex = 0; cardIndex < 2; cardIndex++) {
-      for (const player of state.players) {
+      for (const player of dealOrder) {
         if (player.empty || !player.cardCount) continue;
         const group = player.isYou ? $('my-cards') : seatNodes.get(player.seat)?.cards;
         const card = group?.querySelectorAll('.pcard')[cardIndex];
@@ -321,7 +324,14 @@ function renderCard(card, small = false) {
 function renderCards(cards, small = false) { return (cards || []).map(card => renderCard(card, small)).join(''); }
 function renderHiddenCards(count) { return Array.from({ length: count }, () => '<div class="pcard hidden-card small" aria-label="未公开手牌"><span>♠</span></div>').join(''); }
 function self() { return state && state.players.find(player => !player.empty && player.seat === mySeat); }
-function visualIndex(seat) { return mySeat === null ? seat : ((seat - mySeat) % 6 + 6) % 6; }
+function visualIndex(seat) {
+  const occupied = (state?.players || []).filter(player => !player.empty);
+  const anchor = occupied.some(player => player.seat === mySeat) ? mySeat : occupied[0]?.seat ?? 0;
+  const ordered = occupied.sort((a, b) => ((a.seat - anchor + 6) % 6) - ((b.seat - anchor + 6) % 6));
+  const layouts = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 2, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
+  const index = ordered.findIndex(player => player.seat === seat);
+  return index < 0 ? (seat - anchor + 6) % 6 : layouts[ordered.length][index];
+}
 function actionLabel(row) {
   switch (row.action) {
     case 'sb': return `小盲 +${number(row.paid)}`;
@@ -393,6 +403,7 @@ function render() {
   $('pot').innerHTML = `底池 <strong>${number(s.pot)}</strong>`; $('pot-chips').classList.toggle('hidden', !(s.pot > 0));
   const table = document.querySelector('.table-outer');
   table.classList.toggle('cash-table', s.room === 'cash');
+  table.classList.toggle('adaptive-seats', s.players.some(player => !player.empty));
   table.classList.toggle('has-bet-actions', s.players.some(player => !player.empty && (player.lastAction || player.lastRaise)));
   for (const player of s.players) {
     let node = seatNodes.get(player.seat);
@@ -426,7 +437,7 @@ function render() {
       renderCardGroup(cards, visibleCards, true, cardCount && !visibleCards.length ? cardCount : 0);
       cards.classList.toggle('hidden', !cardCount);
       const badges = (player.isDealer ? '<span class="badge badge-d" title="庄家">D</span>' : '') + (player.isSB ? '<span class="badge badge-sb" title="小盲">SB</span>' : '') + (player.isBB ? '<span class="badge badge-bb" title="大盲">BB</span>' : '');
-      const status = player.preparationRequired ? (player.ready ? '已准备' : '未准备') : s.mode === 'tournament' && player.tournamentRank !== null && player.tournamentRank !== undefined ? `第 ${player.tournamentRank} 名 · ${s.tournament?.status === 'running' ? '出局观战' : '比赛结束'}` : player.departed ? '已离桌' : !player.connected ? '断线保留' : player.folded ? '已弃牌' : player.allin ? '已全下' : s.toAct === player.seat ? '思考中' : '已入座';
+      const status = player.departed ? '已退出' : player.preparationRequired ? (player.ready ? '已准备' : '未准备') : s.mode === 'tournament' && player.tournamentRank !== null && player.tournamentRank !== undefined ? `第 ${player.tournamentRank} 名 · ${s.tournament?.status === 'running' ? '出局观战' : '比赛结束'}` : !player.connected ? '断线保留' : player.folded ? '已弃牌' : player.allin ? '已全下' : s.toAct === player.seat ? '思考中' : '已入座';
       const lastAction = player.lastAction && (revealing || player.lastAction.phase === s.phase) ? player.lastAction : null;
       const lastRaise = player.lastRaise && (revealing || player.lastRaise.phase === s.phase) ? player.lastRaise : null;
       const action = lastAction ? `${player.departed || !player.connected ? status + ' · ' : ''}${actionLabel(lastAction)}` : status;
