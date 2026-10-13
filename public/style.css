@@ -2704,3 +2704,29 @@ input[type=range] {
 }
 
 @media(max-height:500px) and (min-width:500px){#app #player-dock{grid-row:1 / span 2}#app #tournament-strip{grid-column:1}}
+
+/* Quick sizes occupy the existing action slot. */
+#app .quick-bets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;height:24px;margin:3px 0}
+#app .quick-bets .btn{padding:2px 4px;min-height:24px;font-size:11px}
+#app .action-caption{height:24px;min-height:24px;overflow:hidden;margin:0 0 2px}
+#app .action-buttons .btn{min-height:28px;padding:3px}
+#app .raise-group{grid-template-columns:105px minmax(0,1fr) 72px;grid-template-rows:28px;margin-top:2px}
+#app .raise-group .btn{min-height:28px;padding:2px}
+#app .raise-group label{font-size:9px}
+@media(max-height:500px) and (min-width:500px){
+ #app #player-dock #action-bar{padding:3px}
+ #app .action-caption{height:20px;min-height:20px}
+ #app .action-buttons{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #app .action-buttons .btn{min-height:25px;font-size:10px;padding:2px}
+ #app .raise-group{grid-template-columns:1fr 68px!important;grid-template-rows:20px 26px!important}
+ #app .raise-group label{grid-column:1/-1!important;grid-row:1!important}
+ #app .raise-group input{grid-column:1!important;grid-row:2!important}
+ #app .raise-group .btn{grid-column:2!important;grid-row:2!important;min-height:26px!important}
+}
+.chip-flight,.table-bet-stack{position:absolute;z-index:18;pointer-events:none;color:#fff0bd;font-size:10px;white-space:nowrap;transform:translate(-50%,-50%)}
+.chip-flight:before,.table-bet-stack:before{content:'';display:inline-block;width:15px;height:10px;margin-right:3px;border-radius:50%;background:#b63735;border:2px dashed #fff0d4;box-shadow:0 3px 0 #742523,0 5px 0 #c64b40;vertical-align:middle}
+.chip-flight{animation:chipTravel 420ms ease-in-out both}
+.table-bet-stack{background:#12271ddb;padding:3px 5px;border-radius:12px}
+@keyframes chipTravel{from{opacity:1;transform:translate(-50%,-50%)}to{opacity:1;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy)))}}
+
+#app .quick-bets{height:28px}#app .quick-bets .btn{min-height:28px}#app .action-caption{height:22px;min-height:22px}

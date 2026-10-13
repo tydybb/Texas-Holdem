@@ -898,3 +898,29 @@ test('adaptive seats keep clockwise order with two facing, three corners, four o
  const s=state();s.players=s.players.map(p=>[1,3,5].includes(p.seat)?{seat:p.seat,name:'玩家'+p.seat,connected:true,chips:1000,bet:0}:{seat:p.seat,empty:true});b.receive(s);
  assert.deepEqual([3,5,1].map(seat=>vm.runInContext(`visualIndex(${seat})`,b.ctx)),[0,2,4]);
 });
+
+test('quick bets display legal totals and submit once immediately',()=>{
+ for(const [id,amount] of [['a-min',40],['a-half',55],['a-pot',90]]) {
+  const b=browser();seated(b);const s=state();s.players[1]={seat:1,name:'力文',chips:980,bet:20,inHand:true,connected:true};b.receive(s);
+  assert.match(b.get(id).textContent,new RegExp('至'+amount));
+  const sent=b.sockets[0].sent.length;b.get(id).click();
+  assert.equal(b.sockets[0].sent.length,sent+1);
+  assert.equal(b.sockets[0].sent.at(-1).amount,amount);
+  assert.equal(b.sockets[0].sent.at(-1).action,'raise');
+  b.get(id).click();assert.equal(b.sockets[0].sent.length,sent+1);
+ }
+});
+test('quick bets retain all-in confirmation and respect raise rights',()=>{
+ const b=browser();seated(b);b.receive(state({pot:10000}));const sent=b.sockets[0].sent.length;
+ b.get('a-pot').click();assert.equal(Number(b.get('a-amount').value),1010);
+ assert.equal(b.get('allin-dialog').open,true);assert.equal(b.sockets[0].sent.length,sent);
+ b.get('allin-cancel').click();assert.equal(b.sockets[0].sent.length,sent);
+ const s=state();s.players[0].canRaise=false;b.receive(s);b.get('a-min').click();assert.equal(b.sockets[0].sent.length,sent);
+});
+
+test('table total pot includes current street bets and does not count collected bets twice',()=>{
+ const b=browser();seated(b);const s=state({pot:30});s.players[1]={seat:1,name:'力文',chips:980,bet:20,connected:true};b.receive(s);
+ assert.match(b.get('pot').innerHTML,/总底池 <strong>60<\/strong>/);
+ s.pot=60;s.players[0].bet=0;s.players[1].bet=0;s.phase='flop';b.receive(s);
+ assert.match(b.get('pot').innerHTML,/总底池 <strong>60<\/strong>/);
+});

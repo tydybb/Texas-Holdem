@@ -160,7 +160,7 @@ function playLogSound(text) {
   if (!NAMES.some(name => String(text).startsWith(name + ' '))) return;
   if (/弃牌$/.test(text)) playAudio('fold');
   else if (/过牌$/.test(text)) playAudio('check');
-  else if (/ (?:全下跟注|跟注|全下到|加注到) \d+$/.test(text) || / (?:全下加注|加注) \+\d+，(?:全下到|加注到) \d+$/.test(text)) playAudio('chips');
+  else if (/ (?:全下跟注|跟注|全下到|加注到) \d+$/.test(text) || / (?:全下加注|加注) \+\d+，(?:全下到|加注到) \d+$/.test(text)) { if (!window.PokerTableEffects) playAudio('chips'); }
   else if (/ 补充 \d+ 分，已记入当日成绩$/.test(text)) playAudio('rebuy');
 }
 
@@ -224,7 +224,7 @@ function connect() {
         playStateSounds(state, message);
         state = message; actionPending = rebuyPending = nextPending = false;
         if (Number.isFinite(message.serverTime)) serverOffset = message.serverTime - Date.now();
-        render(); window.fitPokerTable?.(); animateNewCards(animations); window.PokerTableEffects?.update(previousState, message); syncGameScroll(); break;
+        render(); window.fitPokerTable?.(); if (window.PokerTableEffects) window.PokerTableEffects.update(previousState, message, () => animateNewCards(animations)); else animateNewCards(animations); syncGameScroll(); break;
         }
       case 'hole': renderCardGroup($('my-cards'), message.cards); break;
       case 'log': appendLog(message.text); playLogSound(message.text); break;
@@ -403,7 +403,9 @@ function render() {
   $('h-phase').textContent = `${s.handNo ? '第 ' + s.handNo + ' 局 · ' : ''}${PHASE_NAMES[s.phase] || s.phase}`;
   renderTournament(); renderCash(); renderBoard(); renderWinners();
   if (s.room) $('h-leave').textContent = $('h-leave').classList.contains('armed') ? '确认返回' : '大厅';
-  $('pot').innerHTML = `底池 <strong>${number(s.pot)}</strong>`; $('pot-chips').classList.toggle('hidden', !(s.pot > 0));
+  const totalPot=Number(s.pot || 0)+s.players.filter(p=>!p.empty).reduce((sum,p)=>sum+Number(p.bet || 0),0);
+  $('pot').innerHTML = '总底池 <strong>'+number(totalPot)+'</strong>'; $('pot-chips').classList.toggle('hidden', !(totalPot > 0));
+  document.querySelector('.table-heading h2').textContent = (s.mode==='tournament'?'锦标赛':s.room==='cash'?'五万分':'日常')+' · 盲注 '+number(s.sb)+' / '+number(s.bb);
   const table = document.querySelector('.table-outer');
   table.classList.toggle('cash-table', s.room === 'cash');
   table.classList.toggle('adaptive-seats', s.players.some(player => !player.empty));
@@ -502,11 +504,16 @@ function renderActions() {
   $('a-call').textContent = toCall >= me.chips ? `全下跟注 ${number(me.chips)}` : `跟注 ${number(toCall)}`;
   const slider = $('a-amount'); const key = [s.handNo, s.phase, s.toAct, s.currentBet, s.minRaise, me.bet, me.chips].join(':');
   if (key !== raiseKey) { slider.min = minimum; slider.max = maximum; slider.step = 1; slider.value = minimum; raiseKey = key; }
-  $('a-amt-label').textContent = `加注到 ${number(slider.value)}`;
+  updateBetLabel();
   const pending = actionPending || !connected();
   ['a-fold', 'a-check', 'a-call', 'a-allin'].forEach(id => { $(id).disabled = pending; });
   $('a-raise').disabled = pending || maximum <= s.currentBet || me.canRaise === false;
   slider.disabled = pending || maximum <= s.currentBet || me.canRaise === false;
+  [['a-min',0,'最小'],['a-half',.5,'半池'],['a-pot',1,'满池']].forEach(([id,fraction,label]) => {
+    const amount=quickBetAmount(fraction);
+    $(id).disabled=slider.disabled; $(id).textContent=label+' 至'+number(amount);
+    $(id).setAttribute('aria-label',label+'，加注至 '+number(amount)+'，投入 '+number(amount-me.bet)+'，点击下注');
+  });
   $('a-allin').disabled = pending || (maximum > s.currentBet && me.canRaise === false);
   $('action-hint').textContent = actionPending ? '操作已发送，请稍候…' : !connected() ? '恢复连接后继续操作' : '轮到你行动';
   $('hand-status').textContent = actionPending ? '操作已发送…' : !connected() ? '正在恢复连接…' : '现在轮到你';
@@ -574,7 +581,28 @@ function updateCountdowns() {
   $('table-notice').textContent = s.tournament && s.tournament.status !== 'running' ? '比赛结束，名次已保存。右上角投票退出可恢复日常模式。' : s.tournament && !me?.inHand && (!me || me.tournamentRank != null) ? '本场只能观战 · 比赛分数不计入日常成绩' : latestRaise ? `最近加注：${latestRaise.name} ${latestRaise.allin ? '全下加注' : '加注'} +${number(latestRaise.increment)} · 本轮至 ${number(latestRaise.to)}` : me?.canRebuy ? '分数归零？点击「补充 1000 分」，继续好局。' : s.phase === 'settlement' ? '本局结果保留，所有在桌玩家确认后开始下一局。' : spectating ? '你的角色已保留，下一局开始时自动入座。' : s.phase === 'waiting' ? (s.startAt ? '好友已齐，准备发牌。' : ['cash','tournament'].includes(s.room) ? '所有在桌且有筹码的玩家点击准备后开局。' : '两位有分数且在线的好友入座后自动开始。') : `盲注 ${number(s.sb)} / ${number(s.bb)} · 纯游戏分数`;
 }
 setInterval(updateCountdowns, 250);
-$('a-amount').addEventListener('input', event => { $('a-amt-label').textContent = `加注到 ${number(event.target.value)}`; });
+$('a-amount').addEventListener('input', updateBetLabel);
+function updateBetLabel() {
+  const value = Number($('a-amount').value);
+  $('a-amt-label').textContent = '至 '+number(value)+' · 投入 '+number(Math.max(0,value-(self()?.bet || 0)));
+}
+function quickBetAmount(fraction) {
+  const me=self();
+  const maximum=me.bet+me.chips, minimum=Math.min(state.currentBet+state.minRaise,maximum);
+  const call=Math.max(0,state.currentBet-me.bet);
+  const pot=Number(state.pot || 0)+state.players.filter(p=>!p.empty).reduce((sum,p)=>sum+Number(p.bet || 0),0);
+  const amount=fraction===0?minimum:state.currentBet+Math.floor((pot+call)*fraction);
+  return Math.max(minimum,Math.min(maximum,amount));
+}
+function chooseBet(fraction) {
+  if (!self() || $('a-amount').disabled || state.toAct !== mySeat || !connected() || actionPending) return;
+  const amount=quickBetAmount(fraction);
+  $('a-amount').value=amount;updateBetLabel();
+  act('raise',amount);
+}
+$('a-min').onclick=()=>chooseBet(0);
+$('a-half').onclick=()=>chooseBet(.5);
+$('a-pot').onclick=()=>chooseBet(1);
 function allInKey() {
   const me = self();
   if (!state || !me || !connected() || actionPending || state.toAct !== mySeat || !me.inHand || me.folded || me.allin || !['preflop','flop','turn','river'].includes(state.phase)) return null;
@@ -829,11 +857,13 @@ if (typeof ResizeObserver !== 'undefined') {
   const wrap=document.querySelector('.table-wrap'),table=document.querySelector('.table-outer');
   const fit=()=>{
     if(!wrap.clientHeight||!wrap.clientWidth)return;
-    const top=160,bottom=160,middle=100,height=top+middle+bottom+20;
-    const desktop = window.innerWidth > 960;
-    const scale=Math.min(desktop ? Math.min(2.2,wrap.clientWidth/720) : 1,wrap.clientHeight/height);
-    table.style.height=height+'px';table.style.gridTemplateRows=`${top}px ${middle}px ${bottom}px`;
-    table.style.width=(wrap.clientWidth/scale)+'px';table.style.transform=`scale(${scale})`;
+    const height=wrap.clientHeight,width=wrap.clientWidth;
+    const compact=window.innerWidth>500 && (window.visualViewport?.height || window.innerHeight)<=500;
+    table.classList.toggle('dense-table',height<330);
+    const middle=Math.min(height*.36,height<330?76:window.innerWidth>960?140:86);
+    const side=(height-middle-16)/2;
+    table.style.height=height+'px';table.style.gridTemplateRows=side+'px '+middle+'px '+side+'px';
+    table.style.width=width+'px';table.style.transform='none';
   };
   window.fitPokerTable = fit;
   new ResizeObserver(fit).observe(wrap);

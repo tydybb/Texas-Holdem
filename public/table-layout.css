@@ -1,0 +1,127 @@
+/* Table v2: readable components in fixed slots, never scale the whole interface. */
+#app{background:radial-gradient(ellipse at 50% 35%,#192b2b,#0b151a 75%)}
+#app .workspace{gap:20px}
+#app #game-page{isolation:isolate}
+#app #tournament-strip{position:absolute;top:0;right:0;width:65%;height:28px;min-height:28px;z-index:4;background:#122327;border:0}
+#app #tournament-strip.hidden{display:none!important}
+#app .table-heading{height:28px;min-height:28px;flex-basis:28px}
+#app .table-heading h2{color:#c3d2ce;font-size:12px}
+#app .table-heading .phase{border:0;background:none;color:#d8bc77}
+#app .table-wrap{border-radius:24px}
+#app .table-outer,#app .table-outer.has-bet-actions{padding:10px 8px;column-gap:10px;align-items:center;justify-items:center}
+#app .table{inset:18px 4px;border:7px solid #293033;border-radius:45%;background:radial-gradient(ellipse at 50% 35%,#245e50,#103d35 75%);box-shadow:0 0 0 1px #80714c,0 10px 25px #0007,inset 0 0 35px #092c2c}
+#app .table-inner-line{inset:9px;border-color:#c9b77933}
+#app .felt-directions{stroke-opacity:.075;stroke-width:1.2}
+#app .seat{width:min(100%,200px);gap:4px;align-self:center;min-height:0}
+#app .seat-info{position:relative;padding:7px 9px;border:1px solid #62726c;border-radius:13px;background:linear-gradient(150deg,#263d3e,#142627);box-shadow:0 4px 12px #0005}
+#app .seat-top{display:flex;align-items:center;gap:7px}
+#app .seat-avatar{display:flex;width:30px;height:30px;flex:0 0 30px;border:1px solid #baab77;background:linear-gradient(140deg,#556c65,#253c39);font-size:16px;border-radius:50%}
+#app .seat-meta{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px;align-items:flex-start}
+#app .seat .name{font-size:15px;line-height:18px;color:#f3f4e8}
+#app .seat .chips{font-size:17px;line-height:20px;color:#efd598;font-weight:700;font-variant-numeric:tabular-nums}
+#app .seat-status{font-size:12px;line-height:16px;min-height:16px;margin:4px 0 0;padding:0;white-space:normal;color:#cae0d7}
+#app .seat-round,#app .seat-totals,#app .seat-raise,#app .seat-allin{display:none}
+#app .badges{position:absolute;right:5px;top:-9px;display:flex;gap:2px}
+#app .badge{font-size:9px;min-width:20px;padding:2px 3px;border-radius:8px}
+#app .seat-turn-clock{position:absolute;right:-8px;top:-18px;z-index:9;width:auto;min-width:34px;flex-direction:row;padding:3px 6px;border-radius:12px;box-shadow:0 0 12px #d8b95b44}
+#app .seat-turn-clock b{font-size:20px}#app .seat-turn-clock small{display:none}
+#app .seat-cards{min-height:0;gap:4px}
+#app .seat-cards .pcard{width:38px;height:52px;--card-index:13px;--card-mark:10px;--card-edge:2px;--card-art-top:16px;--card-art-bottom:14px}
+#app .board-wrap{gap:7px}
+#app .board .pcard,#app .board .card-slot{width:52px;height:72px;--card-index:16px;--card-mark:13px;--card-edge:3px;--card-art-top:22px;--card-art-bottom:20px}
+#app .pot{font-size:14px;color:#bcd3c8}#app .pot strong{font-size:25px;color:#ffe2a0}
+#app .table-countdown{font-size:12px;color:#c1d5ca}
+#app .table-bet-stack{font-size:12px;padding:3px 7px;background:#0b2524e8}
+#app #player-dock{height:190px;min-height:190px;flex-basis:190px;background:linear-gradient(180deg,#17282b,#101e22);border:1px solid #60716a55;border-radius:16px;margin-top:5px}
+#app #player-dock #my-hand{height:56px}
+#app .my-cards .pcard{width:39px;height:54px;--card-index:13px;--card-mark:10px}
+#app #player-dock #action-bar{top:56px;height:128px;border:0;background:transparent;box-shadow:none}
+#app #player-dock #table-notice{display:none}
+#app #table-details{height:28px;min-height:28px;border:0;color:#bfcfc6;font-size:11px}
+#app .action-buttons .btn{border-radius:9px;font-size:13px}
+@media(min-width:961px){
+ #app .workspace{grid-template-columns:minmax(0,1fr) 250px;padding:16px 22px}
+ #app #player-dock{width:100%;max-width:900px;align-self:center}
+ #app .table{border-radius:48%}
+}
+@media(max-width:960px){
+ #app .table-outer,#app .table-outer.has-bet-actions{column-gap:6px;padding:8px 4px}
+ #app .table{inset:12px 0;border-width:5px;border-radius:30%}
+ #app .seat-info{padding:4px 5px;border-radius:9px}
+ #app .seat-top{gap:4px}
+ #app .seat-avatar{width:20px;height:20px;flex-basis:20px;font-size:11px}
+ #app .seat .name{font-size:12px;line-height:14px}
+ #app .seat .chips{font-size:13px;line-height:15px}
+ #app .seat .chips small,#app .seat .name small{display:none}
+ #app .seat-status{font-size:10px;line-height:12px;min-height:12px;margin-top:2px}
+ #app .seat-cards .pcard{width:28px;height:38px;--card-index:10px;--card-mark:8px;--card-art-top:12px;--card-art-bottom:11px}
+ #app .board .pcard,#app .board .card-slot{width:36px;height:49px;--card-index:12px;--card-mark:10px;--card-art-top:15px;--card-art-bottom:13px}
+ #app .board-wrap{gap:3px}#app .pot strong{font-size:19px}#app .pot,#app .table-countdown{font-size:10px}
+ #app .table-bet-stack{font-size:10px;padding:2px 4px}
+ #app .seat-turn-clock{right:-3px;top:-12px;padding:2px 4px}#app .seat-turn-clock b{font-size:17px}
+ #app .badge{font-size:8px;min-width:16px;padding:1px 2px}
+}
+@media(max-height:500px) and (min-width:500px){
+ #app #game-page{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) 210px}
+ #app #game-scroll{grid-row:1}#app #player-dock{grid-row:1;height:auto;min-height:0;margin-top:0}
+ #app #player-dock #my-hand{height:50px}#app #player-dock #action-bar{top:50px;height:145px}
+ #app .table-heading{height:24px;min-height:24px;flex-basis:24px}
+ #app .seat-avatar{display:none}#app .seat-meta{flex-direction:row;justify-content:space-between;gap:2px}
+ #app .seat .name,#app .seat .chips{font-size:10px;line-height:12px}
+ #app .seat-status{font-size:9px;line-height:10px;min-height:10px}
+ #app .seat-info{padding:3px 4px}#app .seat-cards .pcard{width:23px;height:31px}
+ #app .board .pcard,#app .board .card-slot{width:28px;height:38px}
+ #app .table-countdown{font-size:9px;line-height:11px}#app .pot strong{font-size:15px}
+}
+#app .seat-2,#app .seat-3,#app .seat-4{align-self:start}
+#app .seat-0,#app .seat-1,#app .seat-5{align-self:end}
+#app .dense-table .seat{gap:3px}
+#app .dense-table .seat-avatar{display:none}
+#app .dense-table .seat-info{padding:3px 4px;border-radius:8px}
+#app .dense-table .seat-meta{flex-direction:row;justify-content:space-between;gap:2px}
+#app .dense-table .seat .name{font-size:11px;line-height:12px}
+#app .dense-table .seat .chips{font-size:12px;line-height:12px}
+#app .dense-table .seat .chips small,#app .dense-table .seat .name small{display:none}
+#app .dense-table .seat-status{font-size:9px;line-height:10px;min-height:10px;margin-top:1px}
+#app .dense-table .seat-cards .pcard{width:23px;height:30px;--card-index:9px;--card-mark:7px;--card-art-top:10px;--card-art-bottom:9px}
+#app .dense-table .board .pcard,#app .dense-table .board .card-slot{width:30px;height:41px;--card-index:11px;--card-mark:8px;--card-art-top:13px;--card-art-bottom:11px}
+#app .dense-table .board-wrap{gap:2px}#app .dense-table .pot strong{font-size:17px}
+#app .dense-table .table-countdown{font-size:9px;line-height:11px}
+#app .dense-table .seat-turn-clock{top:1px;right:-3px;transform:translateY(-85%)}
+#app .dense-table .board{gap:3px}
+#app .dense-table .badges{right:auto;left:-2px;top:-9px}
+#app .dense-table .seat .name{padding-left:2px}
+#app .dense-table .table-bet-stack:before{width:10px;height:7px;margin-right:2px}
+#app .action-caption #action-countdown b{font-size:21px}
+#app .action-caption #action-countdown{padding:0 5px;border:0;background:none;line-height:22px}
+
+#app .dense-table .board .pcard,#app .dense-table .board .card-slot{width:28px;height:38px}
+
+/* Keep countdown inside its seat and away from the cropped stage edge. */
+#app .seat-avatar{align-items:center;justify-content:center;line-height:1;padding:0;text-indent:0}
+#app .seat-turn-clock,#app .dense-table .seat-turn-clock{top:0;right:0;transform:none}
+#app .seat.active .seat-meta{padding-right:32px}
+#app .seat.active .badges{right:38px}
+#app .dense-table .seat.active .seat-meta{padding-right:25px;flex-wrap:wrap}
+#app .dense-table .seat-turn-clock{min-width:24px;padding:2px}
+#app .dense-table .seat-turn-clock b{font-size:14px}
+#app .chip-flight{font-size:13px;font-weight:800;padding:4px 7px;border-radius:14px;background:#173c35ee;filter:drop-shadow(0 3px 5px #0008)}
+#app .chip-flight:before{width:22px;height:15px;margin-right:5px;border-width:3px;box-shadow:0 3px 0 #742523,0 6px 0 #e4694a,0 8px 0 #73251f}
+@media(max-width:960px){#app .chip-flight{font-size:11px;padding:3px 5px}#app .chip-flight:before{width:17px;height:12px}}
+
+/* Decorative layers never change the seat or table geometry. */
+@property --thinking-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes thinkingOrbit{to{--thinking-angle:360deg}}
+#app .seat.active:not(.winner-seat):not(.all-in) .seat-info::before{content:'';position:absolute;inset:-2px;padding:3px;border-radius:inherit;pointer-events:none;background:conic-gradient(from var(--thinking-angle),transparent 0deg 235deg,#dcba5340 275deg,#ffe599 315deg,#fffce5 345deg,transparent 360deg);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;animation:thinkingOrbit 2.2s linear infinite}
+#app .seat.winner-seat .seat-info{border-color:#fff1aa;background:linear-gradient(145deg,#64501e,#23382d);box-shadow:0 0 0 1px #ffe8a0,0 0 18px #ffdc72d9,0 0 34px #eebc4d80,inset 0 0 14px #ffe49440}
+#app .seat.winner-seat .seat-info::after{inset:-3px;border-color:#fff2b5;box-shadow:0 0 15px #ffdf80b0;animation:winnerGlow 2s ease-in-out infinite}
+#app .seat-avatar{position:relative;overflow:visible}
+#app .winner-seat .seat-avatar::after{content:'👑';position:absolute;top:-12px;left:50%;transform:translateX(-50%) rotate(-8deg);font-size:18px;line-height:1;filter:drop-shadow(0 1px 3px #ffbd48);pointer-events:none}
+#app .reveal-pending .winner-seat .seat-info{background:linear-gradient(150deg,#263d3e,#142627);box-shadow:none;border-color:#62726c}
+#app .reveal-pending .winner-seat .seat-info::after,#app .reveal-pending .winner-seat .seat-avatar::after,#app .reveal-pending .winner-seat .name::before{visibility:hidden}
+#app .dense-table .winner-seat .name::before{content:'👑';position:absolute;left:auto;right:3px;top:auto;bottom:1px;font-size:14px;line-height:1;pointer-events:none}
+@media(max-width:960px){#app .winner-seat .seat-avatar::after{top:-9px;font-size:14px}}
+@media(max-height:500px) and (min-width:500px){#app .winner-seat .name::before{content:'👑';position:absolute;left:auto;right:3px;top:auto;bottom:1px;font-size:14px;line-height:1;pointer-events:none}}
+@media(prefers-reduced-motion:reduce){#app .seat.active .seat-info::before{animation:none;background:#ffe599}#app .seat.winner-seat .seat-info::after{animation:none}}
+
+#app .dense-table .winner-seat .seat-status{padding-right:19px}

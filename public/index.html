@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#101d19">
   <title>workbuddy学习资料</title>
-  <link rel="stylesheet" href="/style.css?v={{APP_VERSION}}">
+  <link rel="stylesheet" href="/style.css?v={{APP_VERSION}}"><link rel="stylesheet" href="/table-layout.css?v={{APP_VERSION}}">
 <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script></head>
 <body>
   <section id="gate" class="gate">
@@ -87,7 +87,7 @@
         <section id="action-bar" class="action-bar hidden" aria-label="本轮操作">
           <div class="action-caption"><strong id="action-hint">轮到你行动</strong><span id="action-countdown"></span></div>
           <div class="action-buttons"><button id="a-fold" class="btn danger">弃牌</button><button id="a-check" class="btn ghost">过牌</button><button id="a-call" class="btn primary">跟注</button><button id="a-allin" class="btn warn">全下</button></div>
-          <div class="raise-group"><label id="a-amt-label" for="a-amount">加注到 0</label><input id="a-amount" type="range" min="0" max="100" value="0"><button id="a-raise" class="btn primary">确认加注</button></div>
+          <div class="quick-bets"><button id="a-min" class="btn ghost" type="button">最小</button><button id="a-half" class="btn ghost" type="button">半池</button><button id="a-pot" class="btn ghost" type="button">满池</button></div><div class="raise-group"><label id="a-amt-label" for="a-amount">加注到 0</label><input id="a-amount" type="range" min="0" max="100" value="0"><button id="a-raise" class="btn primary">确认加注</button></div>
         </section>
         <section id="rebuy-bar" class="home-rebuy hidden"><div id="rebuy-hint">分数已归零，补分后继续下一局。</div><button id="rebuy" class="btn primary">补充 1000 分</button></section>
         
