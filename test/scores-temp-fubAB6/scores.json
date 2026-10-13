@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "startChips": 1000,
+  "days": {
+    "2026-10-10": {
+      "players": [
+        {
+          "name": "大橙子",
+          "net": -1000,
+          "rebuyCount": 1,
+          "rebuyTotal": 1000,
+          "hands": 1,
+          "wins": 0,
+          "chips": 1000
+        }
+      ],
+      "events": [
+        {
+          "id": "hand-1",
+          "day": "2026-10-10",
+          "time": "2026-10-10T07:01:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "大橙子",
+              "change": -1000,
+              "chipsAfter": 0,
+              "betTotal": 1000
+            }
+          ],
+          "type": "hand"
+        },
+        {
+          "day": "2026-10-10",
+          "type": "rebuy",
+          "name": "大橙子",
+          "amount": 1000,
+          "time": "2026-10-10T07:00:00.000Z"
+        }
+      ]
+    },
+    "2026-10-11": {
+      "players": [
+        {
+          "name": "大橙子",
+          "net": 1400,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 1,
+          "wins": 1,
+          "chips": 2400
+        }
+      ],
+      "events": [
+        {
+          "id": "next-day",
+          "day": "2026-10-11",
+          "time": "2026-10-10T07:01:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "大橙子",
+              "change": 1400,
+              "chipsAfter": 2400,
+              "betTotal": 100
+            }
+          ],
+          "type": "hand"
+        }
+      ]
+    }
+  },
+  "recordIds": [
+    "hand-1",
+    "next-day"
+  ]
+}

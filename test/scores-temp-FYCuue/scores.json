@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "startChips": 1000,
+  "days": {
+    "2026-10-10": {
+      "players": [
+        {
+          "name": "飞哥",
+          "net": -70,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 1,
+          "wins": 0,
+          "chips": 930
+        }
+      ],
+      "events": [
+        {
+          "id": "hand-1",
+          "day": "2026-10-10",
+          "time": "2026-10-10T07:01:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "飞哥",
+              "change": -70,
+              "chipsAfter": 930,
+              "betTotal": 70,
+              "folded": true,
+              "departed": true
+            }
+          ],
+          "type": "hand"
+        }
+      ]
+    }
+  },
+  "recordIds": [
+    "hand-1"
+  ]
+}

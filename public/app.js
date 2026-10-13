@@ -98,6 +98,17 @@ function animateNewCards(plan) {
   plan.board.forEach((index, order) => animateCard(boardSlots[index]?.querySelectorAll('.pcard')[0], `board:${state.handNo}:${index}:${state.board[index]}`, order));
 }
 
+function setInfoPanel(open,restoreFocus=false) {
+  const visible=Boolean(open && window.innerWidth>960);
+  $('app').classList.toggle('info-open',visible);
+  $('h-info').setAttribute('aria-expanded',String(visible));
+  $('h-info').textContent=visible?'收起信息':'信息';
+  if(restoreFocus && window.innerWidth>960)$('h-info').focus();
+}
+$('h-info').onclick=()=>setInfoPanel(!$('app').classList.contains('info-open'));
+$('info-close').onclick=()=>setInfoPanel(false,true);
+document.addEventListener?.('keydown',event=>{if(event.key==='Escape' && $('app').classList.contains('info-open'))setInfoPanel(false,true);});
+window.addEventListener('resize',()=>{if(window.innerWidth<=960)setInfoPanel(false);});
 function unlockAudio() { window.PokerAudio?.unlock(); }
 function playAudio(kind) { window.PokerAudio?.play(kind); }
 function updateSoundButton() {
@@ -816,7 +827,7 @@ function enterHall(message) {
   $('gate').classList.add('hidden'); $('app').classList.add('hidden'); $('hall').classList.remove('hidden');
   for (const id of ['hist-overlay','mode-overlay','cash-overlay']) $(id).classList.add('hidden');
   $('hall-player').textContent = myName + '，欢迎回来'; $('hall-connection').textContent = '已连接'; $('log').innerHTML = '';
-  $('h-leave').classList.remove('armed'); setMobilePage(0); setConnection('已连接','online'); renderHall(message.rooms || []);
+  $('h-leave').classList.remove('armed'); setMobilePage(0); setInfoPanel(false); setConnection('已连接','online'); renderHall(message.rooms || []);
 }
 for (const room of ['normal','tournament','cash']) $('enter-' + room).onclick = () => { if (send({ type:'enter-room',room })) $('enter-' + room).disabled = true; };
 $('enter-aquarium').onclick = () => send({type:'enter-aquarium'});

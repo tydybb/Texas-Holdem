@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "startChips": 1000,
+  "days": {
+    "2026-10-10": {
+      "players": [
+        {
+          "name": "大橙子",
+          "net": 100,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 1,
+          "wins": 1,
+          "chips": 1100
+        },
+        {
+          "name": "力文",
+          "net": -100,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 1,
+          "wins": 0,
+          "chips": 900
+        }
+      ],
+      "events": [
+        {
+          "id": "hand-1",
+          "day": "2026-10-10",
+          "time": "2026-10-10T07:01:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "大橙子",
+              "change": 100,
+              "chipsAfter": 1100,
+              "betTotal": 100,
+              "folded": false,
+              "departed": false
+            },
+            {
+              "name": "力文",
+              "change": -100,
+              "chipsAfter": 900,
+              "betTotal": 100,
+              "folded": true,
+              "departed": false
+            }
+          ],
+          "type": "hand"
+        }
+      ]
+    },
+    "2026-10-11": {
+      "players": [
+        {
+          "name": "大橙子",
+          "net": 0,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 0,
+          "wins": 0,
+          "chips": 1000
+        }
+      ],
+      "events": []
+    }
+  },
+  "recordIds": [
+    "hand-1"
+  ]
+}

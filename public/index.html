@@ -54,7 +54,7 @@
     <header class="app-header">
       <div class="brand"><span class="brand-suit" aria-hidden="true">♠</span><div>私人牌桌<small>THE PRIVATE TABLE</small></div></div>
       <div id="connection" class="connection" role="status">连接中</div>
-      <nav class="header-actions" aria-label="牌桌功能"><button id="h-sound" class="btn ghost sound-button" aria-pressed="false">音效开启</button><button id="h-history" class="btn ghost"><span class="desktop-label">每日成绩</span><span class="mobile-label">明细</span></button><button id="h-mode" class="btn ghost mode-button" aria-label="发起锦标赛模式投票">锦标赛</button><button id="h-leave" class="btn ghost muted-btn">离桌</button></nav>
+      <nav class="header-actions" aria-label="牌桌功能"><button id="h-info" class="btn ghost desktop-info-toggle" aria-expanded="false" aria-controls="table-info">信息</button><button id="h-sound" class="btn ghost sound-button" aria-pressed="false">音效开启</button><button id="h-history" class="btn ghost"><span class="desktop-label">每日成绩</span><span class="mobile-label">明细</span></button><button id="h-mode" class="btn ghost mode-button" aria-label="发起锦标赛模式投票">锦标赛</button><button id="h-leave" class="btn ghost muted-btn">离桌</button></nav>
     </header>
     <nav class="page-nav" aria-label="手机页面切换">
       <button id="page-prev" class="btn ghost page-arrow" aria-label="上一页：动态"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
@@ -97,7 +97,7 @@
         <div id="table-notice" class="table-notice" role="status">两位好友入座后自动开始。</div>
         </div>
       </section>
-      <aside class="info-column">
+      <aside id="table-info" class="info-column" aria-label="牌桌信息"><div class="desktop-info-heading"><strong>牌桌信息</strong><button id="info-close" class="btn ghost" type="button">收起</button></div>
         <section id="scores-page" class="scores-page view-page" aria-label="我的信息与成绩">
           <section class="panel"><div class="panel-heading"><h3>锦标赛</h3><span>独立名次</span></div><p class="score-note">每人 1000 分 · 不可补分 · 每 5 分钟升盲。比赛成绩不计入每日输赢。</p><button id="tournament-records" class="btn ghost big">查看比赛记录</button></section><section class="panel personal-panel"><div class="panel-heading"><h3>我的牌桌</h3><span class="small-suit">♣</span></div><div id="me-info" class="me-info"></div></section>
           <section class="panel"><div class="panel-heading"><h3>今日成绩</h3><span id="score-date" class="panel-caption"></span></div><div id="daily-scores" class="daily-scores"></div><p class="score-note">净变化只统计对局；补分单独记录。<br>每天首局从 1000 分开始。</p><button id="scores-history" class="btn ghost big score-details-button">按日期查看明细</button></section>

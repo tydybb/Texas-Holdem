@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "startChips": 1000,
+  "days": {
+    "2026-10-10": {
+      "players": [
+        {
+          "name": "大橙子",
+          "net": 0,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 0,
+          "wins": 0,
+          "chips": 1000
+        }
+      ],
+      "events": []
+    }
+  },
+  "recordIds": []
+}

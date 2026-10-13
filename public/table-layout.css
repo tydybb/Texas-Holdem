@@ -125,3 +125,14 @@
 @media(prefers-reduced-motion:reduce){#app .seat.active .seat-info::before{animation:none;background:#ffe599}#app .seat.winner-seat .seat-info::after{animation:none}}
 
 #app .dense-table .winner-seat .seat-status{padding-right:19px}
+
+/* Desktop information is an overlay; toggling it never resizes the table. */
+#app .desktop-info-toggle,#app .desktop-info-heading{display:none}
+@media(min-width:961px){
+ #app .workspace{position:relative;grid-template-columns:minmax(0,1fr)}
+ #app .desktop-info-toggle{display:inline-flex;align-items:center;justify-content:center;line-height:1.2}
+ #app .info-column{display:none;position:absolute;z-index:35;right:22px;top:16px;bottom:16px;width:320px;max-width:calc(100% - 44px);padding:14px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #75877970;border-radius:18px;background:#122321f5;box-shadow:-12px 0 40px #0008;gap:14px}
+ #app.info-open .info-column{display:flex;flex-direction:column}
+ #app .desktop-info-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+ #app .info-column .view-page{flex:none}
+}

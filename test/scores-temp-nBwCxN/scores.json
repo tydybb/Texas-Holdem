@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "startChips": 1000,
+  "days": {
+    "2026-10-11": {
+      "players": [
+        {
+          "name": "力文",
+          "net": -300,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 1,
+          "wins": 0,
+          "chips": 700
+        }
+      ],
+      "events": [
+        {
+          "id": "new-day",
+          "day": "2026-10-11",
+          "time": "2026-10-10T07:01:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "力文",
+              "change": -300,
+              "chipsAfter": 700,
+              "betTotal": 300,
+              "folded": true,
+              "departed": false
+            }
+          ],
+          "type": "hand"
+        }
+      ]
+    },
+    "2026-10-10": {
+      "players": [
+        {
+          "name": "大橙子",
+          "net": 100,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 1,
+          "wins": 1,
+          "chips": 1100
+        },
+        {
+          "name": "力文",
+          "net": -100,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 1,
+          "wins": 0,
+          "chips": 900
+        }
+      ],
+      "events": [
+        {
+          "id": "late-old-day",
+          "day": "2026-10-10",
+          "time": "2026-10-10T16:12:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "大橙子",
+              "change": 100,
+              "chipsAfter": 1100,
+              "betTotal": 100,
+              "folded": false,
+              "departed": false
+            },
+            {
+              "name": "力文",
+              "change": -100,
+              "chipsAfter": 900,
+              "betTotal": 100,
+              "folded": true,
+              "departed": false
+            }
+          ],
+          "type": "hand"
+        }
+      ]
+    }
+  },
+  "recordIds": [
+    "new-day",
+    "late-old-day"
+  ]
+}

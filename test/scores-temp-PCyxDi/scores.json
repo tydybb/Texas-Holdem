@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "startChips": 1000,
+  "days": {
+    "2026-10-10": {
+      "players": [
+        {
+          "name": "大橙子",
+          "net": 400,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 2,
+          "wins": 2,
+          "chips": 1400
+        },
+        {
+          "name": "力文",
+          "net": -100,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 1,
+          "wins": 0,
+          "chips": 900
+        }
+      ],
+      "events": [
+        {
+          "id": "hand-1",
+          "day": "2026-10-10",
+          "time": "2026-10-10T07:01:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "大橙子",
+              "change": 100,
+              "chipsAfter": 1100,
+              "betTotal": 100,
+              "folded": false,
+              "departed": false
+            },
+            {
+              "name": "力文",
+              "change": -100,
+              "chipsAfter": 900,
+              "betTotal": 100,
+              "folded": true,
+              "departed": false
+            }
+          ],
+          "type": "hand"
+        },
+        {
+          "id": "recent",
+          "day": "2026-10-10",
+          "time": "2026-10-10T08:00:00Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "大橙子",
+              "change": 300,
+              "chipsAfter": 1400,
+              "betTotal": 20
+            }
+          ],
+          "type": "hand"
+        }
+      ]
+    }
+  },
+  "recordIds": [
+    "hand-1",
+    "recent"
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "startChips": 1000,
+  "days": {
+    "2026-10-09": {
+      "players": [
+        {
+          "name": "力文",
+          "net": -100,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 1,
+          "wins": 0,
+          "chips": 900
+        }
+      ],
+      "events": [
+        {
+          "time": "2026-10-09T15:59:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "力文",
+              "change": -100,
+              "chipsAfter": 900,
+              "betTotal": 100,
+              "folded": true
+            }
+          ],
+          "id": "legacy-0-e278a53570f91c35416160c1c28793c2a6ee2905f494ed66a0eb6dba2e7cb1be",
+          "day": "2026-10-09",
+          "type": "hand"
+        }
+      ]
+    },
+    "2026-10-10": {
+      "players": [
+        {
+          "name": "大橙子",
+          "net": -900,
+          "rebuyCount": 0,
+          "rebuyTotal": 0,
+          "hands": 2,
+          "wins": 1,
+          "chips": 1100
+        }
+      ],
+      "events": [
+        {
+          "time": "2026-10-10T07:00:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "大橙子",
+              "change": -1000,
+              "chipsAfter": 0,
+              "betTotal": 1000,
+              "folded": false
+            }
+          ],
+          "id": "legacy-1-19bf579ecf4ac637c0cc94def9906d5817202f5d925c6f962647baa778257110",
+          "day": "2026-10-10",
+          "type": "hand"
+        },
+        {
+          "time": "2026-10-10T07:01:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "大橙子",
+              "change": 100,
+              "chipsAfter": 1100,
+              "betTotal": 100,
+              "folded": false
+            }
+          ],
+          "id": "legacy-2-aff47053c7192a5707c4ca8709ee50cf9d9778c4e573fe93bd8c152633978d45",
+          "day": "2026-10-10",
+          "type": "hand"
+        }
+      ]
+    }
+  },
+  "recordIds": [
+    "legacy-0-e278a53570f91c35416160c1c28793c2a6ee2905f494ed66a0eb6dba2e7cb1be",
+    "legacy-1-19bf579ecf4ac637c0cc94def9906d5817202f5d925c6f962647baa778257110",
+    "legacy-2-aff47053c7192a5707c4ca8709ee50cf9d9778c4e573fe93bd8c152633978d45"
+  ]
+}

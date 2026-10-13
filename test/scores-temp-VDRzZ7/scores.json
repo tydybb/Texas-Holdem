@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "startChips": 1000,
+  "days": {
+    "2026-10-10": {
+      "players": [
+        {
+          "name": "宝哥",
+          "net": -2000,
+          "rebuyCount": 2,
+          "rebuyTotal": 2000,
+          "hands": 2,
+          "wins": 0,
+          "chips": 1000
+        }
+      ],
+      "events": [
+        {
+          "id": "loss-1",
+          "day": "2026-10-10",
+          "time": "2026-10-10T07:01:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "宝哥",
+              "change": -1000,
+              "chipsAfter": 0,
+              "betTotal": 1000,
+              "folded": false,
+              "departed": false
+            }
+          ],
+          "type": "hand"
+        },
+        {
+          "day": "2026-10-10",
+          "type": "rebuy",
+          "name": "宝哥",
+          "amount": 1000,
+          "time": "2026-10-10T07:00:00.000Z"
+        },
+        {
+          "id": "loss-2",
+          "day": "2026-10-10",
+          "time": "2026-10-10T07:01:00.000Z",
+          "handNo": 1,
+          "board": [
+            "A♠",
+            "K♣",
+            "Q♦"
+          ],
+          "pot": 200,
+          "winners": [
+            {
+              "name": "大橙子",
+              "win": 200
+            }
+          ],
+          "entries": [
+            {
+              "name": "宝哥",
+              "change": -1000,
+              "chipsAfter": 0,
+              "betTotal": 1000,
+              "folded": false,
+              "departed": false
+            }
+          ],
+          "type": "hand"
+        },
+        {
+          "day": "2026-10-10",
+          "type": "rebuy",
+          "name": "宝哥",
+          "amount": 1000,
+          "time": "2026-10-10T07:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "recordIds": [
+    "loss-1",
+    "loss-2"
+  ]
+}
