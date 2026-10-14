@@ -1181,3 +1181,28 @@ test('transition from three players to heads-up avoids charging the surviving bi
   assert.equal(occupied(s).find(p=>p.isBB).seat,2);
   assert.equal(s.toAct,5);
 });
+
+test('live best hand hint reaches only its owner and matches the engine on the flop', async () => {
+  await withServer({ env: { ACTION_TIMEOUT_MS: '6000' } }, async server => {
+    const a = await server.connect(names[0]); const b = await server.connect(names[1]);
+    let state = await a.waitState(active);
+    for (const p of occupied(state)) assert.equal(p.isYou ? true : p.myBest, p.isYou ? true : null, 'opponents never receive a hint');
+    while (state.phase === 'preflop') {
+      const actor = actorClient(state, [a, b]); const me = player(state, actor.name);
+      const mark = a.mark(); actor.send({ type: 'act', action: me.bet < state.currentBet ? 'call' : 'check' });
+      state = await a.waitState(next => next.phase !== 'preflop' || next.actions.length > state.actions.length, 'preflop advances', 2000, mark);
+    }
+    assert.equal(state.phase, 'flop');
+    const mine = occupied(state).find(p => p.isYou);
+    const expected = bestHand([...mine.cards, ...state.board].map(card => {
+      const ranks = ['2','3','4','5','6','7','8','9','10','J','Q','K','A']; const suits = ['♠','♥','♦','♣'];
+      return ranks.indexOf(card.slice(0, -1)) * 4 + suits.indexOf(card.slice(-1));
+    }));
+    if (expected.score[0] === 0) assert.equal(mine.myBest, null, 'high card is not highlighted');
+    else {
+      assert.equal(mine.myBest.desc, expected.desc);
+      assert.deepEqual(mine.myBest.cards, expected.cards.map(cardStr));
+    }
+    assert.ok(occupied(state).filter(p => !p.isYou).every(p => p.myBest === null));
+  });
+});

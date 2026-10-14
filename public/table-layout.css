@@ -136,3 +136,42 @@
  #app .desktop-info-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
  #app .info-column .view-page{flex:none}
 }
+
+/* v1.0.57 polish: visual-only layers; no table, seat or dock geometry changes. */
+#app .table{background:radial-gradient(ellipse at 50% 30%,#2f7a63 0%,#1d5b4a 38%,#0f3a31 78%,#0a2b25 100%);border-color:#3a2a1c;box-shadow:0 0 0 1px #a88b52,0 0 0 4px #1a120b,0 0 0 5px #6d5532,0 18px 40px #000a,inset 0 0 60px #04201bcc,inset 0 2px 0 #ffffff14}
+#app .table:after{opacity:.35;background-image:radial-gradient(#ffffff0c 1px,transparent 1.2px);background-size:4px 4px}
+#app .table-inner-line{border:1px solid #e6cf8f2e;box-shadow:0 0 0 1px #0000002a}
+#app .table-sign{color:#e7d7a333;letter-spacing:4px}
+#app .seat-info{transition:border-color .25s,box-shadow .25s,transform .25s,filter .25s}
+#app .seat:not(.empty-seat):not(.folded) .seat-info:hover{transform:translateY(-2px);box-shadow:0 8px 18px #0007}
+#app .seat.active .seat-info{border-color:#e8c76b;box-shadow:0 0 0 1px #e8c76b66,0 0 22px #e8c76b55,0 6px 14px #0006;transform:translateY(-2px)}
+#app .seat.folded .seat-info{filter:grayscale(.75) brightness(.72)}
+#app .seat.folded .seat-cards{opacity:.35;filter:grayscale(1)}
+#app .seat-avatar{box-shadow:0 0 0 2px #0006,inset 0 1px 0 #ffffff30;color:#fff8e4;text-shadow:0 1px 2px #0008}
+#app .seat .chips{text-shadow:0 1px 6px #e9c46a40}
+#app .self-seat .seat-info{border-color:#c9b37a99;background:linear-gradient(150deg,#2c4440,#16292a)}
+#app .hidden-card{background:radial-gradient(circle at 50% 50%,#ffffff12 0 30%,transparent 31%),repeating-linear-gradient(45deg,#7c2a2a 0 3px,#8f3434 3px 6px);border-color:#f2e6c8;box-shadow:inset 0 0 0 2px #c9a65e,0 3px 6px #0005}
+#app .hidden-card span{color:#f6dfa0cc}
+#app .board .pcard,#app .my-cards .pcard{box-shadow:0 4px 10px #0006,0 1px 0 #fff inset}
+#app .card-slot:not(.filled){border-color:#d8c88a30;background:#06221c66}
+#app .board .card-slot.my-best .pcard{border:2px solid #8fd6ff;box-shadow:0 0 0 1px #8fd6ff55,0 0 14px #61c2ff80}
+#app .my-cards .pcard{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+#app .my-cards .pcard.my-best{border:2px solid #8fd6ff;box-shadow:0 0 0 1px #8fd6ff55,0 0 14px #61c2ff80}
+@media(hover:hover){#app .my-cards .pcard:hover{transform:translateY(-6px) rotate(-2deg) scale(1.06);box-shadow:0 10px 18px #0008}#app .my-cards .pcard:nth-child(2):hover{transform:translateY(-6px) rotate(3deg) scale(1.06)}}
+#app .has-made-hand #my-hand-label{color:#bfe6ff;font-weight:800;text-shadow:0 0 10px #61c2ff70}
+#app .pot strong{text-shadow:0 0 14px #ffd36b66;transition:color .3s}
+#app #player-dock{box-shadow:0 -6px 24px #0005,inset 0 1px 0 #ffffff10}
+#app .action-buttons .btn,#app .quick-bets .btn,#app #a-raise{transition:background .15s,transform .12s,box-shadow .15s,filter .15s}
+#app .action-buttons .btn:active:not(:disabled),#app .quick-bets .btn:active:not(:disabled),#app #a-raise:active:not(:disabled){transform:translateY(1px) scale(.97)}
+#app #a-fold{background:linear-gradient(180deg,#5a2b27,#3b1d1a);border-color:#a3574c;color:#ffd2c8}
+#app #a-fold.armed{background:linear-gradient(180deg,#a3392d,#6b211a);color:#fff;box-shadow:0 0 0 2px #ff8b7a77}
+#app #a-check,#app #a-call{background:linear-gradient(180deg,#e9d39a,#bf9f5e);border-color:#f1dca3;color:#2a2414;box-shadow:0 2px 10px #e1bf6a40}
+#app #a-allin{background:linear-gradient(180deg,#c4642a,#7f3514);border-color:#f0a46a;color:#fff3e4}
+#app .action-buttons .btn:hover:not(:disabled),#app .quick-bets .btn:hover:not(:disabled){filter:brightness(1.12)}
+#app .action-buttons .btn:disabled,#app .quick-bets .btn:disabled,#app #a-raise:disabled{filter:grayscale(.6) brightness(.7)}
+#app .quick-bets .btn{background:#ffffff08;border-color:#d6b97855;color:#ecd9a6}
+#app input[type=range]{accent-color:#e9c46a}
+@media(min-width:961px) and (hover:hover){#app #action-bar [data-key]::after{content:attr(data-key);display:inline-block;margin-left:6px;padding:0 4px;border:1px solid currentColor;border-radius:4px;font:600 10px/14px ui-monospace,monospace;opacity:.5}}
+#app .seat-turn-clock.urgent{animation:clockPulse .9s ease-in-out infinite}
+@keyframes clockPulse{50%{transform:scale(1.12);box-shadow:0 0 0 4px #ff736544}}
+@media(prefers-reduced-motion:reduce){#app .seat-turn-clock.urgent{animation:none}#app .seat-info,#app .my-cards .pcard{transition:none}}

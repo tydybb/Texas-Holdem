@@ -29,6 +29,8 @@ let allInIntent = null;
 let rebuyPending = false;
 let nextPending = false;
 let raiseKey = '';
+let foldArmTimer = null;
+function disarmFold() { clearTimeout(foldArmTimer); $('a-fold').classList.remove('armed'); $('a-fold').textContent = '弃牌'; }
 let serverOffset = 0;
 let toastTimer = null;
 let leaveArmTimer = null;
@@ -335,6 +337,11 @@ function renderCard(card, small = false) {
   const art = court ? `<img class="card-court" src="/cards/${CARD_SUITS[suit].code}-${rank}.svg?v=${CARD_ASSET_VERSION}" alt="" decoding="async" draggable="false">` : renderSuit(suit, 'card-suit');
   return `<div class="pcard${small ? ' small' : ''}${red ? ' red' : ''}${court ? ' face-card' : ''}" role="img" aria-label="${esc(value)}"><span class="card-corner" aria-hidden="true">${index}</span><span class="card-art" aria-hidden="true">${art}</span>${small ? '' : `<span class="card-corner bottom" aria-hidden="true">${index}</span>`}</div>`;
 }
+// Own live hand strength; settlement already highlights the winners instead.
+function myBestCards() {
+  const best = ['preflop', 'flop', 'turn', 'river'].includes(state?.phase) && !spectating ? self()?.myBest : null;
+  return best?.cards || [];
+}
 function renderCards(cards, small = false) { return (cards || []).map(card => renderCard(card, small)).join(''); }
 function renderHiddenCards(count) { return Array.from({ length: count }, () => '<div class="pcard hidden-card small" aria-label="未公开手牌"><span>♠</span></div>').join(''); }
 function self() { return state && state.players.find(player => !player.empty && player.seat === mySeat); }
@@ -383,9 +390,10 @@ function renderBoard() {
     }
   }
   const best = new Set(['showdown', 'settlement'].includes(state.phase) ? (state.winnerDetails || []).filter(w => w.reason === 'showdown').flatMap(w => w.bestCards || []) : []);
+  const mine = new Set(myBestCards());
   boardSlots.forEach((slot, index) => {
     const card = state.board[index];
-    slot.className = `card-slot${card ? ' filled' : ''}${card && best.has(card) ? ' winning-card' : ''}`;
+    slot.className = `card-slot${card ? ' filled' : ''}${card && best.has(card) ? ' winning-card' : ''}${card && mine.has(card) ? ' my-best' : ''}`;
     patchHTML(slot, card || '', card ? renderCard(card) : '<span aria-hidden="true">♠</span>');
   });
 }
@@ -478,12 +486,17 @@ function render() {
   $('my-hand').classList.toggle('hidden', !ownCards); renderCardGroup($('my-cards'), ownCards || []);
   $('hand-status').textContent = me?.folded ? '本局已弃牌' : revealing ? '本局已结束' : me?.allin ? '已全下，等待摊牌' : s.toAct === mySeat ? '现在轮到你' : '等待其他好友行动';
   $('my-hand').classList.toggle('folded-hand', Boolean(me?.folded));
+  const liveBest = myBestCards(); const bestDesc = liveBest.length ? me.myBest.desc : '';
+  $('my-hand-label').textContent = bestDesc ? bestDesc.split(' · ')[0] : '我的手牌';
+  $('my-hand-label').setAttribute('title', bestDesc);
+  $('my-hand').classList.toggle('has-made-hand', Boolean(bestDesc));
   $('my-hand').classList.toggle('can-show-cards', Boolean(me?.canShowCards));
   if (me?.canShowCards) $('hand-status').textContent = '点手牌亮出 / 收起';
   const shown = me?.shownCardIndices || [];
   $('my-cards').querySelectorAll('.pcard').forEach((card, index) => {
     const enabled = Boolean(me?.canShowCards);
     card.classList.toggle('shown-card', enabled && shown.includes(index));
+    card.classList.toggle('my-best', liveBest.includes(ownCards?.[index]));
     card.setAttribute('role', enabled ? 'button' : 'img');
     card.setAttribute('tabindex', enabled ? '0' : '-1');
     card.setAttribute('aria-pressed', String(enabled && shown.includes(index)));
@@ -509,7 +522,7 @@ function renderActions() {
   }
   lastPersonalTurn = turnKey;
   $('action-bar').classList.toggle('hidden', !myTurn);
-  if (!myTurn) { raiseKey = ''; return; }
+  if (!myTurn) { raiseKey = ''; disarmFold(); return; }
   const toCall = Math.max(0, s.currentBet - me.bet); const maximum = me.bet + me.chips; const minimum = Math.min(s.currentBet + s.minRaise, maximum);
   $('a-check').classList.toggle('hidden', toCall > 0); $('a-call').classList.toggle('hidden', toCall <= 0);
   $('a-call').textContent = toCall >= me.chips ? `全下跟注 ${number(me.chips)}` : `跟注 ${number(toCall)}`;
@@ -614,6 +627,18 @@ function chooseBet(fraction) {
 $('a-min').onclick=()=>chooseBet(0);
 $('a-half').onclick=()=>chooseBet(.5);
 $('a-pot').onclick=()=>chooseBet(1);
+// Desktop shortcuts: F fold, C check/call, R raise, A all-in, 1/2/3 quick bets.
+const ACTION_KEYS = { f: 'a-fold', c: null, r: 'a-raise', a: 'a-allin', 1: 'a-min', 2: 'a-half', 3: 'a-pot' };
+function handleActionKeys(event) {
+  const key = event.key?.toLowerCase();
+  if (!(key in ACTION_KEYS) || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  if ($('action-bar').classList.contains('hidden') || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && document.activeElement !== $('a-amount')) return;
+  if ([...document.querySelectorAll('dialog')].some(dialog => dialog.open) || ['hist-overlay', 'mode-overlay', 'cash-overlay'].some(id => !$(id).classList.contains('hidden'))) return;
+  const button = $(ACTION_KEYS[key] || ($('a-check').classList.contains('hidden') ? 'a-call' : 'a-check'));
+  if (button.disabled) return;
+  event.preventDefault(); button.click();
+}
+document.addEventListener?.('keydown', handleActionKeys);
 function allInKey() {
   const me = self();
   if (!state || !me || !connected() || actionPending || state.toAct !== mySeat || !me.inHand || me.folded || me.allin || !['preflop','flop','turn','river'].includes(state.phase)) return null;
@@ -644,7 +669,16 @@ function act(action, amount, confirmed = false) {
   }
   if (send({ type: 'act', action, ...(amount === undefined ? {} : { amount }) })) { actionPending = true; renderActions(); }
 }
-$('a-fold').onclick = () => act('fold'); $('a-check').onclick = () => act('check'); $('a-call').onclick = () => act('call');
+$('a-fold').onclick = () => {
+  // Folding when a free check is available is almost always a misclick.
+  const free = state && self() && state.currentBet <= self().bet;
+  if (free && !$('a-fold').classList.contains('armed')) {
+    $('a-fold').classList.add('armed'); $('a-fold').textContent = '可免费过牌 · 再点弃牌';
+    clearTimeout(foldArmTimer); foldArmTimer = setTimeout(disarmFold, 2500); return;
+  }
+  disarmFold(); act('fold');
+};
+$('a-check').onclick = () => act('check'); $('a-call').onclick = () => act('call');
 $('a-raise').onclick = () => act('raise', Number($('a-amount').value));
 $('a-allin').onclick = () => {
   const me = self(); if (!me) return;

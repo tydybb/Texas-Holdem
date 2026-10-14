@@ -924,3 +924,30 @@ test('table total pot includes current street bets and does not count collected 
  s.pot=60;s.players[0].bet=0;s.players[1].bet=0;s.phase='flop';b.receive(s);
  assert.match(b.get('pot').innerHTML,/总底池 <strong>60<\/strong>/);
 });
+
+test('own made hand is named and its cards highlighted only during live streets', () => {
+ const b=browser();seated(b);const s=state({phase:'flop',board:['A♦','7♣','2♥'],currentBet:0});
+ s.players[0].bet=0;s.players[0].myBest={desc:'一对 A · K 7 2 踢脚',cards:['A♠','A♦','K♥','7♣','2♥']};b.receive(s);
+ assert.equal(b.get('my-hand-label').textContent,'一对 A');
+ assert.equal(b.get('my-hand').classList.contains('has-made-hand'),true);
+ assert.deepEqual([...vm.runInContext('boardSlots.map(slot=>slot.classList.contains("my-best"))',b.ctx)],[true,true,true,false,false]);
+ s.phase='settlement';s.toAct=null;s.winnerDetails=[];b.receive(s);
+ assert.equal(b.get('my-hand-label').textContent,'我的手牌');
+ assert.deepEqual([...vm.runInContext('boardSlots.map(slot=>slot.classList.contains("my-best"))',b.ctx)],[false,false,false,false,false]);
+});
+
+test('folding while a free check is available needs a second click; owing chips folds at once',()=>{
+ const b=browser();seated(b);const s=state({currentBet:20});s.players[0].bet=20;b.receive(s);const sent=b.sockets[0].sent.length;
+ b.get('a-fold').click();assert.equal(b.sockets[0].sent.length,sent);assert.match(b.get('a-fold').textContent,/免费过牌/);
+ b.get('a-fold').click();assert.equal(b.sockets[0].sent.at(-1).action,'fold');
+ const c=browser();seated(c);c.receive(state());c.get('a-fold').click();assert.equal(c.sockets[0].sent.at(-1).action,'fold');
+ const d=browser();seated(d);d.receive(s);d.get('a-fold').click();d.advance(2600);assert.equal(d.get('a-fold').textContent,'弃牌');
+});
+
+test('keyboard shortcuts act only on own turn and never while typing or in dialogs',()=>{
+ const b=browser({width:1440});seated(b);const key=k=>vm.runInContext('handleActionKeys',b.ctx)({key:k,preventDefault(){}});
+ const s=state();s.toAct=1;s.players[1]={seat:1,name:'力文',chips:980,bet:20,connected:true,inHand:true};b.receive(s);
+ const sent=b.sockets[0].sent.length;key('c');assert.equal(b.sockets[0].sent.length,sent);
+ b.receive(state());b.get('hist-overlay').classList.remove('hidden');key('c');assert.equal(b.sockets[0].sent.length,sent);
+ b.get('hist-overlay').classList.add('hidden');key('c');assert.equal(b.sockets[0].sent.at(-1).action,'call');
+});

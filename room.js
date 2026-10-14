@@ -521,6 +521,13 @@ function tryNextHand() {
   if (applyModeSwitch()) return;
   startHand();
 }
+// Only the owner receives this hint; it is derived from their own hole cards.
+function bestFor(p) {
+  if (!p.hole?.length || p.folded) return null;
+  if (board.length >= 3) { const best = bestHand([...p.hole, ...board]); return best.score[0] ? { desc: best.desc, cards: best.cards.map(cardStr) } : null; }
+  if (p.hole[0] >> 2 === p.hole[1] >> 2) return { desc: `口袋对子 ${cardStr(p.hole[0]).slice(0, -1)}`, cards: p.hole.map(cardStr) };
+  return null;
+}
 function publicStateFor(viewer) {
   const scoreDate = isPlaying() ? handDay : dayKey();
   const dayScores = scores.getSummary(scoreDate).players;
@@ -542,7 +549,7 @@ function publicStateFor(viewer) {
       ready: p.ready === true, preparationRequired: requiresPreparation() && phase === 'waiting' && preparationPlayers().includes(p), nextConfirmed: p.nextConfirmed === true,
       nextRequired: phase === 'settlement' && players.get(p.token) === p && !p.departed && isContender(p),
       tournamentRank: tournament?.players.find(r => r.name === p.name)?.rank ?? null,
-      cardCount: p.hole ? 2 : 0, cards, isYou: viewer === p,
+      cardCount: p.hole ? 2 : 0, cards, isYou: viewer === p, myBest: viewer === p ? bestFor(p) : null,
       shownCardIndices: shown, canShowCards: phase === 'settlement' && viewer === p && p.folded && handParticipants.includes(p) && !!p.hole && !p.departed,
       canRebuy: !cash && kind !== 'tournament' && !tournament && !p.departed && p.chips === 0 && !p.inHand && !persistenceError,
       canRaise: p.inHand && canRaise(p), daily: { net: daily?.net || 0, rebuyCount: daily?.rebuyCount || 0, rebuyTotal: daily?.rebuyTotal || 0, hands: daily?.hands || 0 },
