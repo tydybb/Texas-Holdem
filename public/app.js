@@ -83,7 +83,7 @@ function animateCard(card, event, order) {
   }
 }
 function animateNewCards(plan) {
-  if (plan.hand) {
+  if (plan.hand && !state.dealing) {
     let order = 0;
     const dealer = state.players.find(player => player.isDealer)?.seat;
     const dealOrder = [...state.players];
@@ -239,7 +239,7 @@ function connect() {
         if (Number.isFinite(message.serverTime)) serverOffset = message.serverTime - Date.now();
         render(); window.fitPokerTable?.(); if (window.PokerTableEffects) window.PokerTableEffects.update(previousState, message, () => animateNewCards(animations)); else animateNewCards(animations); syncGameScroll(); break;
         }
-      case 'hole': renderCardGroup($('my-cards'), message.cards); break;
+      case 'hole': break; // The state snapshot owns card rendering and the synchronized deal timeline.
       case 'log': appendLog(message.text); playLogSound(message.text); break;
       case 'error':
         joining = actionPending = rebuyPending = nextPending = false;
@@ -484,7 +484,7 @@ function render() {
   $('rebuy').textContent = rebuyPending ? '正在补分…' : '补充 1000 分'; $('rebuy').disabled = rebuyPending || !connected();
   const ownCards = !spectating && me && me.cardCount && me.cards?.length ? me.cards : null;
   $('my-hand').classList.toggle('hidden', !ownCards); renderCardGroup($('my-cards'), ownCards || []);
-  $('hand-status').textContent = me?.folded ? '本局已弃牌' : revealing ? '本局已结束' : me?.allin ? '已全下，等待摊牌' : s.toAct === mySeat ? '现在轮到你' : '等待其他好友行动';
+  $('hand-status').textContent = s.dealing ? '正在发牌，请稍候' : me?.folded ? '本局已弃牌' : revealing ? '本局已结束' : me?.allin ? '已全下，等待摊牌' : s.toAct === mySeat ? '现在轮到你' : '等待其他好友行动';
   $('my-hand').classList.toggle('folded-hand', Boolean(me?.folded));
   const liveBest = myBestCards(); const bestDesc = liveBest.length ? me.myBest.desc : '';
   $('my-hand-label').textContent = bestDesc ? bestDesc.split(' · ')[0] : '我的手牌';
@@ -593,6 +593,7 @@ function updateCountdowns() {
   else if (s.phase === 'showdown') text = '摊牌时刻';
   else text = s.toAct === mySeat ? '轮到你行动' : `${s.players.find(p => p.seat === s.toAct)?.name || '好友'}正在思考`;
   if (s.tournament && s.tournament.status !== 'running') text = '锦标赛结束 · 查看名次';
+  if (s.dealing) text = '正在发牌 · 请稍候';
   $('table-countdown').textContent = actor ? `${text} · ${seconds} 秒` : text;
   $('table-countdown').classList.toggle('urgent', Boolean(actor && seconds <= 10));
   patchHTML($('action-countdown'), actor ? clockHTML : '');

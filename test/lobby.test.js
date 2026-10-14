@@ -119,3 +119,28 @@ test('tournament disconnect still expires after hand settlement and reconnect ca
   assert.equal(player(b.state,a.name).connected,true);assert.equal(player(b.state,a.name).departed,false);
  });
 });
+
+for(const mode of ['normal','cash','tournament'])test(`disconnected ${mode} seat releases its global role after timeout`,async()=>{
+ await withServer({lobby:true,env:{START_DELAY_MS:'5000',DISCONNECT_KICK_MS:'80',TOURNAMENT_DISCONNECT_KICK_MS:'100'}},async server=>{
+  const observer=await server.connect(),a=await server.connect('大橙子');await enter(a,mode);
+  const mark=observer.mark();a.close();
+  await observer.wait(m=>m.type==='lobby'&&!m.taken.includes(a.name),'global role released',1200,mark);
+  const old=await server.connect();old.send({type:'rejoin',token:a.token});await old.wait(m=>m.code==='SESSION_EXPIRED');
+  const replacement=await server.connect(a.name);assert.notEqual(replacement.token,a.token);
+ });
+});
+test('reconnect before timeout retains current global session',async()=>{
+ await withServer({lobby:true,env:{START_DELAY_MS:'5000',DISCONNECT_KICK_MS:'250'}},async server=>{
+  const a=await server.connect('大橙子');await enter(a,'normal');a.close();
+  const recovered=await server.connect();recovered.send({type:'rejoin',token:a.token});await recovered.wait(m=>m.type==='joined');
+  await delay(350);const newcomer=await server.connect();const lobby=await newcomer.wait(m=>m.type==='lobby');assert.ok(lobby.taken.includes(a.name));
+  newcomer.send({type:'join',name:a.name,password:'regression-only'});await newcomer.wait(m=>m.type==='error'&&/角色/.test(m.msg));
+ });
+});
+test('disconnected mid-hand spectator releases its global role',async()=>{
+ await withServer({lobby:true,env:{START_DELAY_MS:'100',DISCONNECT_KICK_MS:'80',ACTION_TIMEOUT_MS:'5000'}},async server=>{
+  const a=await server.connect('大橙子'),b=await server.connect('力文');await enter(a,'normal');await enter(b,'normal');await a.waitState(s=>s.phase==='preflop');
+  const c=await server.connect('飞哥');await enter(c,'normal');assert.ok(a.state.spectators.some(p=>p.name===c.name));
+  const observer=await server.connect(),mark=observer.mark();c.close();await observer.wait(m=>m.type==='lobby'&&!m.taken.includes(c.name),'spectator role released',1200,mark);
+ });
+});

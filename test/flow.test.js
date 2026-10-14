@@ -374,7 +374,7 @@ function controlledBetting({ current = 60, minimum = 40, actors }) {
   const timer = () => ({ unref() {} });
   const projectDir = path.resolve(__dirname, '..');
   const context = vm.createContext({ kind: 'legacy', dataDir: undefined, onChange() {},
-    __dirname: projectDir, process: { env: {}, pid: process.pid }, console: { log() {}, error() {} },
+    __dirname: projectDir, process: { env: { DEAL_INTERVAL_MS: '0' }, pid: process.pid }, console: { log() {}, error() {} },
     setTimeout: timer, clearTimeout() {}, setInterval: timer, clearInterval() {},
     require(name) {
       if (name === 'node:fs') return memoryFs;

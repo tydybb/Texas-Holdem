@@ -31,7 +31,7 @@ async function startServer(options = {}) {
     env: {
       ...process.env,
       PORT: '0', ROOM_PASSWORD: 'regression-only', DATA_DIR: dataDir,
-      START_DELAY_MS: '100', NEXT_HAND_DELAY_MS: '160', ACTION_TIMEOUT_MS: '1500',
+      DEAL_INTERVAL_MS: '0', START_DELAY_MS: '100', NEXT_HAND_DELAY_MS: '160', ACTION_TIMEOUT_MS: '1500',
       DISCONNECT_KICK_MS: '180', IDLE_KICK_MS: '10000',
       ...options.env,
     },

@@ -19,6 +19,15 @@ function expireHall(s) {
   clearTimeout(s.timer);
   if (!s.ws && !s.room) s.timer=setTimeout(()=>{ if (!s.ws && !s.room) { sessions.delete(s.token); broadcastLobby(); } },Number(process.env.DISCONNECT_KICK_MS||10000));
 }
+// Room membership removal is authoritative even after its socket has closed.
+function releaseDisconnectedRole(kind, roomToken) {
+  const s=[...sessions.values()].find(s=>s.room===kind && s.roomToken===roomToken);
+  if(!s || s.ws)return; // Online departures continue through the normal hall notification.
+  clearTimeout(s.timer);
+  s.room=null;s.roomToken=null;s.bridge=null;
+  sessions.delete(s.token);
+  broadcastLobby();
+}
 class RoomSocket extends EventEmitter {
   constructor(session) { super(); this.session=session; this.readyState=1; }
   send(raw) {
@@ -37,8 +46,8 @@ class RoomSocket extends EventEmitter {
   close() { if(this.readyState!==3) { this.readyState=3; this.emit('close'); } }
   message(msg) { this.emit('message',JSON.stringify(msg)); }
 }
-rooms={normal:createRoom({kind:'normal',dataDir:DATA_DIR,onChange:broadcastLobby})};
-for(const kind of ['tournament','cash']) rooms[kind]=createRoom({kind,dataDir:DATA_DIR,sharedScores:rooms.normal.scoreStore,onChange:broadcastLobby});
+rooms={normal:createRoom({kind:'normal',dataDir:DATA_DIR,onChange:broadcastLobby,onPlayerRemoved:token=>releaseDisconnectedRole('normal',token)})};
+for(const kind of ['tournament','cash']) rooms[kind]=createRoom({kind,dataDir:DATA_DIR,sharedScores:rooms.normal.scoreStore,onChange:broadcastLobby,onPlayerRemoved:token=>releaseDisconnectedRole(kind,token)});
 const aquarium=createAquarium({dataDir:DATA_DIR,names:NAMES,results:()=>rooms.normal.scoreStore.getAquariumResults(),pendingDay:()=>rooms.normal.pendingScoreDay(),tournaments:()=>rooms.tournament.tournamentResults()});
 function showAquarium(s) { s.aquarium=true; send(s.ws,{type:'aquarium-enter',name:s.name,token:s.token});send(s.ws,aquarium.snapshot(s.name)); }
 const aquariumTimer=setInterval(()=>{aquarium.tick();for(const s of sessions.values())if(s.aquarium&&s.ws)send(s.ws,aquarium.snapshot(s.name));},100);

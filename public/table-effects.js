@@ -1,11 +1,14 @@
 /* Presentation only: authoritative turns and deadlines are never delayed. */
 (() => {
   let handKey = '', actionTimer, revealTimer, revealing = false, baseline = true;
-  let busyUntil = 0, latest = null;
+  let busyUntil = 0, latest = null, dealKey = '', clockOffset = 0;
   const timers = new Set();
   const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); return id; };
   const table = () => document.querySelector('.table-outer');
   function reset() {
+    dealKey = "";
+    document.querySelectorAll('.deal-flight,.deal-deck').forEach(el=>el.remove());
+    document.querySelectorAll('.dealing-hidden').forEach(el=>el.classList.remove('dealing-hidden'));
     for (const id of timers) clearTimeout(id); timers.clear(); revealing = false; baseline = true; busyUntil = 0;
     document.querySelectorAll('.action-float,.showdown-title,.showdown-burst,.victory-title,.chip-flight,.table-bet-stack').forEach(el => el.remove());
     table()?.classList.remove('turn-transition','reveal-pending');
@@ -55,10 +58,48 @@
       const el=document.createElement('span');el.className='table-bet-stack';el.textContent=Number(p.bet).toLocaleString('zh-CN');el.style.left=at.x+'px';el.style.top=at.y+'px';table().appendChild(el);
     }
   }
+  function dealHands(next) {
+    const d=next.dealing;
+    if(!d || Date.now()+clockOffset>=d.endsAt)return;
+    const key=next.room+':'+next.handNo+':'+d.startedAt;
+    if(dealKey===key)return;
+    dealKey=key;
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const root=table(),r=root.getBoundingClientRect();
+    const source={x:r.left+r.width/2,y:r.top+r.height/2};
+    const deck=document.createElement('div');deck.className='deal-deck';deck.setAttribute('aria-hidden','true');
+    deck.style.left=source.x+'px';deck.style.top=source.y+'px';document.body.appendChild(deck);
+    const now=()=>Date.now()+clockOffset;
+    for(let round=0;round<2;round++)for(let i=0;i<d.seats.length;i++){
+      const seat=d.seats[i],p=next.players.find(p=>p.seat===seat&&!p.empty);
+      const group=p?.isYou?document.getElementById('my-cards'):root.querySelector('.seat[data-seat="'+seat+'"] .seat-cards');
+      const card=group?.querySelectorAll('.pcard')[round];if(!card)continue;
+      const start=d.startedAt+(round*d.seats.length+i)*d.interval,end=start+d.flightMs;
+      if(end<=now())continue;
+      card.classList.add('dealing-hidden');
+      later(()=>{
+        const left=end-now();if(left<=0){card.classList.remove('dealing-hidden');return;}
+        const target=card.getBoundingClientRect();
+        if(!reduced && target.width && target.height){
+          const el=document.createElement('div');el.className='deal-flight';el.dataset.seat=String(seat);el.dataset.round=String(round);el.setAttribute('aria-hidden','true');
+          el.style.left=source.x+'px';el.style.top=source.y+'px';document.body.appendChild(el);
+          const dx=target.left+target.width/2-source.x,dy=target.top+target.height/2-source.y;
+          const progress=Math.max(0,1-left/d.flightMs);
+          el.animate([{transform:'translate(calc(-50% + '+dx*progress+'px),calc(-50% + '+dy*progress+'px)) rotate(-15deg)'},{transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) rotate(0deg)'}],{duration:left,easing:'ease-out',fill:'forwards'});
+          later(()=>el.remove(),left);
+        }
+        later(()=>card.classList.remove('dealing-hidden'),left);
+      },Math.max(0,start-now()));
+    }
+    later(()=>{deck.remove();document.querySelectorAll('.dealing-hidden').forEach(el=>el.classList.remove('dealing-hidden'));},Math.max(0,d.endsAt-now()));
+  }
+
   function update(previous,next,deal=()=>{}) {
     latest = next;
+    if(Number.isFinite(next.serverTime))clockOffset=next.serverTime-Date.now();
     const key=next.room+':'+next.handNo;
-    if(key!==handKey||baseline||!previous){present(previous,next);markers(next);deal();return;}
+    if(key!==handKey||baseline||!previous){present(previous,next);markers(next);deal();dealHands(next);return;}
+    if(next.dealing){dealHands(next);return;}
     if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
       const seq=Math.max(0,...(previous.actions||[]).map(a=>a.seq));
       if((next.actions||[]).some(a=>a.seq>seq&&a.paid>0))window.PokerAudio?.play('chips');
@@ -133,7 +174,7 @@
     else if (next.phase === 'settlement' && !['showdown','settlement'].includes(previous.phase)) later(() => victory(next), actions.length ? 1100 : 450);
   }
   window.addEventListener('resize',()=>{
-    reset();later(()=>{if(latest && table()?.offsetWidth)markers(latest);},0);
+    reset();later(()=>{if(latest && table()?.offsetWidth){markers(latest);dealHands(latest);}},0);
   });
   window.PokerTableEffects = { update, reset };
 })();

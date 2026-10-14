@@ -60,7 +60,7 @@ function room() {
   const timer = () => ({ unref() {} });
   const context = vm.createContext({ kind: 'legacy', dataDir: undefined, onChange() {},
     module: { exports: {} }, __dirname: ROOT, Date: CalendarDate, console: quiet,
-    process: { env: { DATA_DIR: path.join(ROOT, 'memory-calendar-data') }, pid: process.pid },
+    process: { env: { DEAL_INTERVAL_MS: '0', DATA_DIR: path.join(ROOT, 'memory-calendar-data') }, pid: process.pid },
     setTimeout: timer, clearTimeout() {}, setInterval: timer, clearInterval() {},
     require: name => {
       if (name === 'node:fs') return memoryFs;

@@ -175,3 +175,9 @@
 #app .seat-turn-clock.urgent{animation:clockPulse .9s ease-in-out infinite}
 @keyframes clockPulse{50%{transform:scale(1.12);box-shadow:0 0 0 4px #ff736544}}
 @media(prefers-reduced-motion:reduce){#app .seat-turn-clock.urgent{animation:none}#app .seat-info,#app .my-cards .pcard{transition:none}}
+
+/* Fixed overlays fly from the felt without affecting table layout. */
+.dealing-hidden{visibility:hidden!important}
+.deal-flight,.deal-deck{position:fixed;width:34px;height:47px;border:2px solid #e7d6a0;border-radius:5px;background:repeating-linear-gradient(45deg,#772f37 0 3px,#5e202c 3px 6px);box-shadow:0 2px 7px #0008,inset 0 0 0 3px #b58d5e;pointer-events:none;z-index:60;transform:translate(-50%,-50%)}
+.deal-deck{box-shadow:2px 3px 0 #c9bc9a,4px 6px 0 #443c33,0 4px 12px #0008}
+@media(max-width:960px){.deal-flight,.deal-deck{width:26px;height:36px}}

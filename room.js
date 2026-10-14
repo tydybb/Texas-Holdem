@@ -1,6 +1,6 @@
 /** 私人德州扑克：服务端裁决，筹码仅为游戏分数。 */
 'use strict';
-module.exports.createRoom = function createRoom({ kind = 'legacy', dataDir, sharedScores, onChange = () => {} } = {}) {
+module.exports.createRoom = function createRoom({ kind = 'legacy', dataDir, sharedScores, onChange = () => {}, onPlayerRemoved = () => {} } = {}) {
 
 const { EventEmitter } = require('node:events');
 const { createCashStore } = require('./cash');
@@ -30,6 +30,7 @@ const ACTION_TIMEOUT_MS = duration('ACTION_TIMEOUT_MS', 60000);
 const DISCONNECT_KICK_MS = duration('DISCONNECT_KICK_MS', 10000);
 const TOURNAMENT_DISCONNECT_KICK_MS = duration('TOURNAMENT_DISCONNECT_KICK_MS', 60000);
 const IDLE_KICK_MS = duration('IDLE_KICK_MS', 300000);
+const DEAL_INTERVAL_MS = duration('DEAL_INTERVAL_MS', 180);
 const START_DELAY_MS = duration('START_DELAY_MS', 3000);
 const TOURNAMENT_BLIND_MS = Math.max(1, duration('TOURNAMENT_BLIND_MS', BLIND_INTERVAL_MS));
 const DATA_DIR = path.resolve(dataDir || process.env.DATA_DIR || path.join(__dirname, 'data'));
@@ -74,6 +75,8 @@ let handActions = [];
 let dealerSeat = -1;
 let actorSeat = null;
 let actionTimer = null;
+let dealing = null;
+let dealTimer = null;
 let actionEndsAt = null;
 let startTimer = null;
 let startAt = null;
@@ -308,7 +311,18 @@ function startHand() {
   postBlind(seatPlayer(sbSeat), SB, 'sb'); postBlind(seatPlayer(bbSeat), BB, 'bb'); currentBet = BB;
   log(`第 ${handNo} 局开始 · 小盲 ${SB} / 大盲 ${BB}`);
   for (const p of handParticipants) send(p.ws, { type: 'hole', cards: p.hole.map(cardStr), handNo });
-  advanceActor(bbSeat); broadcastAll();
+  clearActionTimer(); actorSeat = null;
+  if (DEAL_INTERVAL_MS > 0) {
+    const startedAt = Date.now();
+    dealing = { startedAt, endsAt: startedAt + (dealOrder.length * 2 - 1) * DEAL_INTERVAL_MS + 380,
+      interval: DEAL_INTERVAL_MS, flightMs: 230, seats: dealOrder.map(p => p.seat) };
+    dealTimer = setTimeout(() => {
+      dealTimer = null; dealing = null;
+      if (persistenceError || !isPlaying()) return;
+      advanceActor(bbSeat); broadcastAll();
+    }, dealing.endsAt - startedAt);
+  } else advanceActor(bbSeat);
+  broadcastAll();
 }
 function recordAction(p, action, paid = 0, increment = 0, options = {}) {
   const automatic = options.automatic === true;
@@ -339,7 +353,7 @@ function beginTurn() {
   }, ACTION_TIMEOUT_MS);
 }
 function advanceActor(from) {
-  if (!isPlaying()) return;
+  if (!isPlaying() || dealing) return;
   const live = handParticipants.filter(p => !p.folded);
   if (live.length <= 1) { endBettingRound(); return; }
   const actionable = live.filter(p => !p.allin && !p.departed);
@@ -401,6 +415,7 @@ function endBettingRound() {
 function actionError(p, msg) { send(p.ws, { type: 'error', code: 'ILLEGAL_ACTION', msg }); }
 function applyAction(p, action, amount, options = {}) {
   if (persistenceError) { actionError(p, persistenceError); return; }
+  if (dealing) { actionError(p, '正在发牌，请等待发牌结束'); return; }
   if (!isPlaying() || seatPlayer(actorSeat) !== p || !needAction(p)) { actionError(p, '当前未轮到你行动'); return; }
   if (!['fold', 'check', 'call', 'raise'].includes(action)) { actionError(p, '行动无效'); return; }
   if (action === 'check' && p.bet < currentBet) { actionError(p, '需要跟注或弃牌，当前不能过牌'); return; }
@@ -559,7 +574,7 @@ function publicStateFor(viewer) {
     type: 'state', room: kind === 'legacy' ? null : kind, mode: kind === 'cash' ? 'cash' : tournament || kind === 'tournament' ? 'tournament' : 'normal', cash: cash ? { id: cash.state()?.id, total: 50000 * ALLOWED_NAMES.length, requests: cash.state()?.requests.slice(-50) || [], balances: cash.state()?.balances || {} } : null, tournament: tournamentState(), modeVote, phase, handNo, board: board.map(cardStr), pot, currentBet, minRaise, lastRaise, actions: handActions,
     sb: SB, bb: BB, toAct: actorSeat, players: ps, startChips: START_CHIPS,
     log: logLines.slice(-30), voluntaryReveals: phase === 'settlement' ? handParticipants.filter(p => voluntaryReveals.has(p.name)).map(p => ({name:p.name, cards:p.hole.map((card,index) => voluntaryReveals.get(p.name).includes(index) ? cardStr(card) : null)})) : [], revealed: revealedHands, winnerDetails, serverTime: Date.now(),
-    startAt, nextHandAt, actionEndsAt, scoreDate, persistenceError,
+    startAt, nextHandAt, actionEndsAt, dealing, scoreDate, persistenceError,
     spectators: [...spectators.values()].map(p => ({ name: p.name, connected: p.connected })),
   };
 }
@@ -589,6 +604,7 @@ function removePlayer(token, reason) {
   const queued = spectators.get(token);
   if (queued) {
     clearTimeout(queued.disconnectTimer); clearTimeout(queued.idleTimer); spectators.delete(token);
+    onPlayerRemoved(token);
     send(queued.ws, { type: 'kicked', reason }); resetEmptyRoom(); broadcastAll(); return;
   }
   const p = players.get(token);
@@ -601,6 +617,7 @@ function removePlayer(token, reason) {
   }
   p.departed = true; p.connected = false; send(p.ws, { type: 'kicked', reason }); p.ws = null;
   seats[p.seat] = null; players.delete(token);
+  onPlayerRemoved(token);
   if (tournament && !isPlaying()) updateTournament([{ name: p.name, chips: p.chips, startingChips: p.chips, departed: true }]);
   else if (tournament) { const row = tournament.players.find(r => r.name === p.name); if (row && row.rank === null) row.status = 'withdrawn'; saveTournaments(); }
   log(`${p.name} ${reason}`);
@@ -827,6 +844,7 @@ const dayTimer = setInterval(() => {
 dayTimer.unref();
 server.on('close', () => {
   clearInterval(heartbeat); clearInterval(dayTimer); clearActionTimer();
+  clearTimeout(dealTimer); dealing = null;
   clearTimeout(startTimer);
   for (const p of [...players.values(), ...spectators.values()]) { clearTimeout(p.disconnectTimer); clearTimeout(p.idleTimer); }
 });
