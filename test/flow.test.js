@@ -1109,7 +1109,7 @@ test('folded player selectively reveals only their own cards at settlement and r
     assert.equal(player(other.state,actor.name).cards,null);
     actor.send({type:'show-cards',handNo:0,index:0}); await actor.wait(m=>m.type==='error','reject stale reveal');
     actor.send({type:'show-cards',handNo:1,index:2}); await actor.wait(m=>m.type==='error','reject invalid index');
-    other.send({type:'show-cards',handNo:1,index:0}); await other.wait(m=>m.type==='error','reject nonfolded player');
+    assert.equal(player(other.state,other.name).canShowCards,true,'uncontested winner may voluntarily show');
     actor.send({type:'show-cards',handNo:1,index:1,name:other.name});
     const single=await other.waitState(s=>s.voluntaryReveals?.length===1);
     assert.deepEqual(player(single,actor.name).cards,[null,own[1]]);
@@ -1205,4 +1205,37 @@ test('live best hand hint reaches only its owner and matches the engine on the f
     }
     assert.ok(occupied(state).filter(p => !p.isYou).every(p => p.myBest === null));
   });
+});
+
+
+test('uncontested winner can reveal and hide either card without revealing the other', async()=>{
+ await withServer(async server=>{
+  const a=await server.connect(names[0]),b=await server.connect(names[1]);
+  const first=await a.waitState(active),loser=actorClient(first,[a,b]),winner=loser===a?b:a;
+  loser.send({type:'act',action:'fold'});await settlement(winner,1);await settlement(loser,1);
+  const cards=player(winner.state,winner.name).cards;assert.equal(player(winner.state,winner.name).canShowCards,true);
+  assert.equal(player(loser.state,winner.name).cards,null);
+  let expected=[];
+  for(const index of [0,1,0,1]){
+   expected=expected.includes(index)?expected.filter(i=>i!==index):[...expected,index].sort();
+   const mark=loser.mark();winner.send({type:'show-cards',handNo:1,index});
+   const s=await loser.waitState(s=>s.phase==='settlement' && JSON.stringify(player(s,winner.name).shownCardIndices)===JSON.stringify(expected),'winner reveal',3000,mark);
+   const shown=player(s,winner.name);for(let i=0;i<2;i++)assert.equal(shown.cards?.[i]??null,shown.shownCardIndices.includes(i)?cards[i]:null);
+  }
+  assert.equal(player(loser.state,winner.name).cards,null);
+ });
+});
+
+test('table chat uses authenticated names, shares history and rejects overlong or rapid messages',async()=>{
+ await withServer({},async server=>{
+  const a=await server.connect(names[0]),b=await server.connect(names[1]);
+  a.send({type:'chat',text:'你好 <img src=x>',name:'冒名'});
+  const s=await b.waitState(s=>s.chat?.length===1);
+  assert.equal(s.chat[0].name,names[0]);assert.equal(s.chat[0].text,'你好 <img src=x>');
+  a.send({type:'chat',text:'再发'});
+  await a.wait(m=>m.type==='error' && /发送太快/.test(m.msg));
+  b.send({type:'chat',text:'a'.repeat(121)});
+  await b.wait(m=>m.type==='error' && /120/.test(m.msg));
+  assert.equal(b.state.chat.length,1);
+ });
 });

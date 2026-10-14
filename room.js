@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const { cardStr, bestHand, scoreNum, buildPots } = require('./engine');
+const { cardStr, bestHand, scoreNum, buildPots, nextCardHints } = require('./engine');
 const { createScoreStore, dayKey } = require('./scores');
 const { BLIND_INTERVAL_MS, SMALL_BLINDS, blindAt, createTournament, settleTournament, closeTournament } = require('./tournament');
 const APP_VERSION = require(path.join(__dirname, 'package.json')).version;
@@ -58,6 +58,7 @@ let blindLevel = 1;
 const cash = kind === 'cash' ? createCashStore(DATA_DIR, ALLOWED_NAMES) : null;
 const players = new Map();
 const spectators = new Map();
+const chatMessages = []; let chatSeq = 0;
 const seats = new Array(MAX_SEATS).fill(null);
 // 本局快照独立于在线座位，离桌玩家的下注和全下资格一直保留到结算。
 let handParticipants = [];
@@ -537,11 +538,21 @@ function tryNextHand() {
   startHand();
 }
 // Only the owner receives this hint; it is derived from their own hole cards.
+const drawCache = new WeakMap();
+function drawsFor(p) {
+  if (!p.hole || p.folded || !['flop','turn'].includes(phase)) return [];
+  const cards=[...p.hole,...board], key=cards.join(',');
+  if(drawCache.get(p)?.key!==key) drawCache.set(p,{key,hints:nextCardHints(cards)});
+  return drawCache.get(p).hints;
+}
 function bestFor(p) {
   if (!p.hole?.length || p.folded) return null;
   if (board.length >= 3) { const best = bestHand([...p.hole, ...board]); return best.score[0] ? { desc: best.desc, cards: best.cards.map(cardStr) } : null; }
   if (p.hole[0] >> 2 === p.hole[1] >> 2) return { desc: `口袋对子 ${cardStr(p.hole[0]).slice(0, -1)}`, cards: p.hole.map(cardStr) };
   return null;
+}
+function canRevealOwnCards(p) {
+  return !!p && phase === 'settlement' && !p.departed && handParticipants.includes(p) && !!p.hole && !revealedHands.some(row => row.name === p.name);
 }
 function publicStateFor(viewer) {
   const scoreDate = isPlaying() ? handDay : dayKey();
@@ -564,8 +575,8 @@ function publicStateFor(viewer) {
       ready: p.ready === true, preparationRequired: requiresPreparation() && phase === 'waiting' && preparationPlayers().includes(p), nextConfirmed: p.nextConfirmed === true,
       nextRequired: phase === 'settlement' && players.get(p.token) === p && !p.departed && isContender(p),
       tournamentRank: tournament?.players.find(r => r.name === p.name)?.rank ?? null,
-      cardCount: p.hole ? 2 : 0, cards, isYou: viewer === p, myBest: viewer === p ? bestFor(p) : null,
-      shownCardIndices: shown, canShowCards: phase === 'settlement' && viewer === p && p.folded && handParticipants.includes(p) && !!p.hole && !p.departed,
+      cardCount: p.hole ? 2 : 0, cards, isYou: viewer === p, myBest: viewer === p ? bestFor(p) : null, myDraws: viewer === p ? drawsFor(p) : [],
+      shownCardIndices: shown, canShowCards: viewer === p && canRevealOwnCards(p),
       canRebuy: !cash && kind !== 'tournament' && !tournament && !p.departed && p.chips === 0 && !p.inHand && !persistenceError,
       canRaise: p.inHand && canRaise(p), daily: { net: daily?.net || 0, rebuyCount: daily?.rebuyCount || 0, rebuyTotal: daily?.rebuyTotal || 0, hands: daily?.hands || 0 },
     });
@@ -575,6 +586,7 @@ function publicStateFor(viewer) {
     sb: SB, bb: BB, toAct: actorSeat, players: ps, startChips: START_CHIPS,
     log: logLines.slice(-30), voluntaryReveals: phase === 'settlement' ? handParticipants.filter(p => voluntaryReveals.has(p.name)).map(p => ({name:p.name, cards:p.hole.map((card,index) => voluntaryReveals.get(p.name).includes(index) ? cardStr(card) : null)})) : [], revealed: revealedHands, winnerDetails, serverTime: Date.now(),
     startAt, nextHandAt, actionEndsAt, dealing, scoreDate, persistenceError,
+    chat: chatMessages,
     spectators: [...spectators.values()].map(p => ({ name: p.name, connected: p.connected })),
   };
 }
@@ -771,17 +783,28 @@ wss.on('connection', ws => {
         case 'mode-vote':
           if (kind !== 'legacy') { send(ws, { type: 'error', msg: '请返回大厅选择其他模式' }); break; }
           handleModeRequest(p || sp, msg); break;
+        case 'chat': {
+          const member=p||sp;
+          if(!member || member.departed) break;
+          const text=typeof msg.text==='string' ? msg.text.trim().replace(/[\u0000-\u001f\u007f]/g,' ') : '';
+          if(!text || text.length>120) { send(ws,{type:'error',msg:'聊天内容请控制在 1–120 个字'}); break; }
+          if(member.lastChatAt && Date.now()-member.lastChatAt<1000) { send(ws,{type:'error',msg:'发送太快，请稍后再试'}); break; }
+          member.lastChatAt=Date.now();
+          chatMessages.push({id:++chatSeq,name:member.name,text,time:member.lastChatAt});
+          if(chatMessages.length>80) chatMessages.shift();
+          broadcastAll(); break;
+        }
         case 'act':
           if (!p) { send(ws, { type: 'error', msg: '等待入座后才能行动' }); return; }
           applyAction(p, String(msg.action || ''), msg.amount); break;
         case 'show-cards': {
-          if (!p || p.departed || phase !== 'settlement' || msg.handNo !== handNo || !p.folded || !p.hole || !handParticipants.includes(p) || (msg.index !== 0 && msg.index !== 1)) {
-            send(ws, { type: 'error', msg: '仅可在本局结算时亮出自己的弃牌' }); break;
+          if (!canRevealOwnCards(p) || msg.handNo !== handNo || (msg.index !== 0 && msg.index !== 1)) {
+            send(ws, { type: 'error', msg: '仅可在本局结算时选择亮出自己尚未公开的手牌' }); break;
           }
           const previous = voluntaryReveals.get(p.name) || [];
           const shown = previous.includes(msg.index) ? previous.filter(i => i !== msg.index) : [...previous, msg.index].sort();
           if (shown.length) voluntaryReveals.set(p.name, shown); else voluntaryReveals.delete(p.name);
-          log(`${p.name} ${shown.includes(msg.index) ? '亮出' : '收起'}第 ${msg.index + 1} 张弃牌`); broadcastAll();
+          log(`${p.name} ${shown.includes(msg.index) ? '亮出' : '收起'}第 ${msg.index + 1} 张手牌`); broadcastAll();
           break;
         }
         case 'rebuy': {

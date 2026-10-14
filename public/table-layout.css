@@ -1,5 +1,5 @@
 /* Table v2: readable components in fixed slots, never scale the whole interface. */
-#app{background:radial-gradient(ellipse at 50% 35%,#192b2b,#0b151a 75%)}
+#app{--table-ink:#f1f3e9;--table-muted:#bed1c7;--table-gold:#e8d39a;--table-panel:#172d2a;--table-line:#496359;--table-focus:#c7eddf;background:radial-gradient(ellipse at 50% 35%,#192b2b,#0b151a 75%)}
 #app .workspace{gap:20px}
 #app #game-page{isolation:isolate}
 #app #tournament-strip{position:absolute;top:0;right:0;width:65%;height:28px;min-height:28px;z-index:4;background:#122327;border:0}
@@ -138,13 +138,13 @@
 }
 
 /* v1.0.57 polish: visual-only layers; no table, seat or dock geometry changes. */
-#app .table{background:radial-gradient(ellipse at 50% 30%,#2f7a63 0%,#1d5b4a 38%,#0f3a31 78%,#0a2b25 100%);border-color:#3a2a1c;box-shadow:0 0 0 1px #a88b52,0 0 0 4px #1a120b,0 0 0 5px #6d5532,0 18px 40px #000a,inset 0 0 60px #04201bcc,inset 0 2px 0 #ffffff14}
-#app .table:after{opacity:.35;background-image:radial-gradient(#ffffff0c 1px,transparent 1.2px);background-size:4px 4px}
+#app .table{background:radial-gradient(ellipse at 50% 30%,#286b56 0%,#194d3e 38%,#0f3a31 78%,#0a2b25 100%);border-color:#3a2a1c;box-shadow:0 0 0 1px #a88b52,0 0 0 4px #1a120b,0 0 0 5px #6d5532,0 18px 40px #000a,inset 0 0 60px #04201bcc,inset 0 2px 0 #ffffff14}
+#app .table:after{opacity:.16;background-image:radial-gradient(#ffffff0c 1px,transparent 1.2px);background-size:4px 4px}
 #app .table-inner-line{border:1px solid #e6cf8f2e;box-shadow:0 0 0 1px #0000002a}
 #app .table-sign{color:#e7d7a333;letter-spacing:4px}
-#app .seat-info{transition:border-color .25s,box-shadow .25s,transform .25s,filter .25s}
-#app .seat:not(.empty-seat):not(.folded) .seat-info:hover{transform:translateY(-2px);box-shadow:0 8px 18px #0007}
-#app .seat.active .seat-info{border-color:#e8c76b;box-shadow:0 0 0 1px #e8c76b66,0 0 22px #e8c76b55,0 6px 14px #0006;transform:translateY(-2px)}
+#app .seat-info{transition:border-color .2s,box-shadow .2s}
+@media(hover:hover){#app .seat-info.borrowable:hover{border-color:var(--table-gold);box-shadow:0 6px 14px #0005}}
+#app .seat.active .seat-info{border-color:#e8c76b;box-shadow:0 0 0 1px #e8c76b66,0 0 22px #e8c76b55,0 6px 14px #0006;transform:none}
 #app .seat.folded .seat-info{filter:grayscale(.75) brightness(.72)}
 #app .seat.folded .seat-cards{opacity:.35;filter:grayscale(1)}
 #app .seat-avatar{box-shadow:0 0 0 2px #0006,inset 0 1px 0 #ffffff30;color:#fff8e4;text-shadow:0 1px 2px #0008}
@@ -163,13 +163,13 @@
 #app #player-dock{box-shadow:0 -6px 24px #0005,inset 0 1px 0 #ffffff10}
 #app .action-buttons .btn,#app .quick-bets .btn,#app #a-raise{transition:background .15s,transform .12s,box-shadow .15s,filter .15s}
 #app .action-buttons .btn:active:not(:disabled),#app .quick-bets .btn:active:not(:disabled),#app #a-raise:active:not(:disabled){transform:translateY(1px) scale(.97)}
-#app #a-fold{background:linear-gradient(180deg,#5a2b27,#3b1d1a);border-color:#a3574c;color:#ffd2c8}
+#app #a-fold{background:#332724;border-color:#79534b;color:#f4ccc4}
 #app #a-fold.armed{background:linear-gradient(180deg,#a3392d,#6b211a);color:#fff;box-shadow:0 0 0 2px #ff8b7a77}
 #app #a-check,#app #a-call{background:linear-gradient(180deg,#e9d39a,#bf9f5e);border-color:#f1dca3;color:#2a2414;box-shadow:0 2px 10px #e1bf6a40}
-#app #a-allin{background:linear-gradient(180deg,#c4642a,#7f3514);border-color:#f0a46a;color:#fff3e4}
+#app #a-allin{background:#3c3023;border-color:#ba8954;color:#ffdbac}
 #app .action-buttons .btn:hover:not(:disabled),#app .quick-bets .btn:hover:not(:disabled){filter:brightness(1.12)}
 #app .action-buttons .btn:disabled,#app .quick-bets .btn:disabled,#app #a-raise:disabled{filter:grayscale(.6) brightness(.7)}
-#app .quick-bets .btn{background:#ffffff08;border-color:#d6b97855;color:#ecd9a6}
+#app .quick-bets .btn{background:#203a32;border-color:var(--table-line);color:var(--table-gold);font-size:12px;font-variant-numeric:tabular-nums}
 #app input[type=range]{accent-color:#e9c46a}
 @media(min-width:961px) and (hover:hover){#app #action-bar [data-key]::after{content:attr(data-key);display:inline-block;margin-left:6px;padding:0 4px;border:1px solid currentColor;border-radius:4px;font:600 10px/14px ui-monospace,monospace;opacity:.5}}
 #app .seat-turn-clock.urgent{animation:clockPulse .9s ease-in-out infinite}
@@ -181,3 +181,109 @@
 .deal-flight,.deal-deck{position:fixed;width:34px;height:47px;border:2px solid #e7d6a0;border-radius:5px;background:repeating-linear-gradient(45deg,#772f37 0 3px,#5e202c 3px 6px);box-shadow:0 2px 7px #0008,inset 0 0 0 3px #b58d5e;pointer-events:none;z-index:60;transform:translate(-50%,-50%)}
 .deal-deck{box-shadow:2px 3px 0 #c9bc9a,4px 6px 0 #443c33,0 4px 12px #0008}
 @media(max-width:960px){.deal-flight,.deal-deck{width:26px;height:36px}}
+
+/* Impeccable polish: preserve every stage/dock dimension and prioritize play. */
+#app .seat-info{background:linear-gradient(150deg,#213d35,#142a25);border-color:var(--table-line)}
+#app .seat-status,#app .hand-status,#app .table-countdown{color:var(--table-muted)}
+#app .seat .chips,#app .pot strong{font-variant-numeric:tabular-nums}
+#app .seat .chips{text-shadow:none}
+#app .seat-status{border-color:#bfd4c71c}
+#app .seat.folded .seat-info{filter:none;opacity:.8}
+#app .seat.active .seat-info{border-color:var(--table-gold)}
+#app .seat.winner-seat .seat-info{border-color:#fff1aa;background:linear-gradient(145deg,#64501e,#23382d)}
+#app .reveal-pending .winner-seat .seat-info{background:linear-gradient(150deg,#213d35,#142a25);border-color:var(--table-line)}
+#app #player-dock{background:linear-gradient(180deg,#192f2b,#122520);border-color:#536b5b;box-shadow:0 5px 18px #0005,inset 0 1px 0 #ffffff0a}
+#app .btn:focus-visible,#app input:focus-visible,#app .seat-info[role=button]:focus-visible,#app .pcard[role=button]:focus-visible{outline:2px solid var(--table-focus);outline-offset:2px}
+#app .header-actions .btn{display:inline-flex;align-items:center;justify-content:center;line-height:1.2}
+#app .header-actions .desktop-info-toggle{display:none}
+#app .raise-group label{color:var(--table-muted);font-size:10px;font-variant-numeric:tabular-nums}
+#app #table-details{color:#cfe0d4;text-decoration:underline;text-decoration-color:#cfe0d44d;text-underline-offset:3px}
+#app .info-column{scrollbar-color:#6e8778 #142b23;scrollbar-width:thin}
+#app ::selection{background:#d7c18a;color:#17281e}
+@media(min-width:961px){#app .header-actions .desktop-info-toggle{display:inline-flex}}
+@media(min-height:501px){#app .action-buttons .btn{min-height:32px;height:32px}#app .action-caption{height:20px;min-height:20px}}
+@media(max-height:500px) and (min-width:500px){#app .quick-bets .btn{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#app .action-buttons .btn,#app .quick-bets .btn,#app #a-raise{transition:none}#app .action-buttons .btn:active:not(:disabled),#app .quick-bets .btn:active:not(:disabled),#app #a-raise:active:not(:disabled){transform:none}}
+
+/* Larger cards only when the fixed desktop stage has enough vertical room. */
+@media(min-width:961px){
+ #app .roomy-table .board .pcard,#app .roomy-table .board .card-slot{width:88px;height:122px;--card-index:26px;--card-mark:20px;--card-edge:4px;--card-art-top:27px;--card-art-bottom:25px}
+ #app .roomy-table .seat-cards .pcard{width:62px;height:86px;--card-index:20px;--card-mark:16px;--card-edge:3px;--card-art-top:21px;--card-art-bottom:18px}
+ #app .grand-table .board .pcard,#app .grand-table .board .card-slot{width:104px;height:144px;--card-index:29px;--card-mark:23px;--card-art-top:31px;--card-art-bottom:28px}
+ #app .grand-table .seat-cards .pcard{width:72px;height:100px;--card-index:23px;--card-mark:18px;--card-art-top:24px;--card-art-bottom:21px}
+}
+/* Supplemental hints remain inside the fixed hand strip. */
+#app .hand-caption{display:flex;flex-direction:column;justify-content:center;gap:2px;max-width:210px}
+#app #my-draw-hint{font-size:11px;line-height:14px;color:#e7cf91;white-space:normal;overflow-wrap:anywhere}
+#app #my-draw-hint:empty{display:none}
+.victory-player{display:flex;align-items:center;justify-content:center;gap:.5em;flex-wrap:wrap}
+.victory-player span{font-size:.65em;color:#fff4cd}
+.table-chat{display:none}
+@media(min-width:961px){
+ #app .table-chat{display:flex;position:fixed;left:12px;bottom:12px;width:clamp(190px,19vw,280px);height:164px;z-index:35;flex-direction:column;background:#102725f2;border:1px solid #718d7c88;border-radius:12px;box-shadow:0 5px 18px #0005;color:#deebe2;overflow:hidden}
+ #app .table-chat.collapsed{height:66px}
+ .table-chat.collapsed #chat-history{display:none}
+ .chat-heading{display:flex;align-items:center;justify-content:space-between;padding:3px 10px;font-size:12px;height:27px;flex-shrink:0}
+ #chat-toggle{width:28px;height:25px;border:0;background:transparent;color:#e7d49e;font-size:19px;display:grid;place-items:center;padding:0}
+ #chat-history{flex:1;min-height:0;overflow-y:auto;padding:2px 10px;overscroll-behavior:contain;font-size:12px;line-height:1.55}
+ #chat-history p{margin:4px 0;overflow-wrap:anywhere}#chat-history b{color:#e4cf98}
+ #chat-form{display:flex;gap:4px;padding:5px;border-top:1px solid #57716455;height:38px;flex-shrink:0;box-sizing:border-box}
+ #chat-input{width:0;min-width:0;flex:1;background:#0b1c1b;border:1px solid #6c8279;border-radius:5px;color:#f0f6ef;padding:3px 6px;font-size:12px}
+ #chat-form button{border:0;border-radius:5px;background:#cabb87;color:#182d28;padding:3px 8px;font-size:12px}
+}
+#app .seat-chat{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:40;max-width:210px;min-width:65px;width:max-content;padding:8px 11px;border:1px solid #c0d3b4;border-radius:12px 12px 12px 3px;background:#f1f1db;color:#16372d;box-shadow:0 4px 12px #0005;font-size:13px;line-height:1.4;overflow-wrap:anywhere;pointer-events:none}
+#app .seat-chat.below{bottom:auto;top:calc(100% + 8px);border-radius:3px 12px 12px 12px}
+@media(max-width:960px){#app .hand-caption{max-width:125px;gap:0}#app #my-draw-hint{font-size:10px;line-height:12px}#app .seat-chat{max-width:130px;font-size:12px;padding:6px 8px}}
+@media(min-width:961px) and (min-height:501px){
+ #app .table-chat{width:190px}
+ #app #player-dock{max-width:min(900px,calc(100% - 410px))}
+}
+@media(min-width:961px) and (max-height:500px){#app .table-chat{width:190px;height:120px}}
+
+/* Desktop cards and conversation use horizontal room, never resize the stage. */
+@media(min-width:961px) and (min-height:501px){
+ #app .table-chat{width:clamp(260px,23vw,400px);height:184px}
+ #app .table-chat.collapsed{height:66px}
+ #app #chat-history,#app #chat-input{font-size:14px}
+ #app #player-dock{width:calc(100% - clamp(280px,25vw,430px));max-width:1200px;align-self:flex-end}
+ #app #player-dock #my-hand{width:200px;right:auto;height:184px;flex-direction:column;gap:4px}
+ #app .my-cards .pcard{width:76px;height:104px;--card-index:24px;--card-mark:18px;--card-edge:4px;--card-art-top:30px;--card-art-bottom:28px}
+ #app #player-dock #action-bar{left:205px;top:30px;right:8px}
+ #app #player-dock #prepare-bar,#app #player-dock #next-bar,#app #player-dock #tournament-finish,#app #player-dock #rebuy-bar{left:205px}
+ #app .hand-caption{align-items:center;max-width:195px}
+ #app .hand-status{display:block;font-size:11px}
+}
+@media(min-width:1800px) and (min-height:900px){
+ #app .my-cards .pcard{width:86px;height:118px;--card-index:27px;--card-mark:21px}
+}
+/* Impeccable refinement: symmetrical desktop controls, with independent side panels. */
+@media(min-width:961px) and (min-height:501px){
+ #app #player-dock{--dock-side:clamp(260px,23vw,400px);width:100%;max-width:none;align-self:stretch;background:transparent;border-color:transparent;box-shadow:none}
+ #app #player-dock #my-hand{left:auto;right:0;width:var(--dock-side);height:184px;background:linear-gradient(150deg,#203a31,#12261f);border:1px solid #536b5b;border-radius:14px;gap:2px}
+ #app #player-dock #action-bar{left:50%;right:auto;transform:translateX(-50%);top:18px;width:calc(100% - 2 * var(--dock-side) - 32px);max-width:760px;height:158px;padding:10px 12px;box-sizing:border-box;border:1px solid #607565;background:linear-gradient(150deg,#21392f,#13271f);border-radius:14px;box-shadow:0 5px 18px #0004}
+ #app #player-dock #prepare-bar,#app #player-dock #next-bar,#app #player-dock #tournament-finish,#app #player-dock #rebuy-bar{left:50%;right:auto;transform:translateX(-50%);width:calc(100% - 2 * var(--dock-side) - 32px);max-width:760px}
+ #app #my-hand .hand-caption{max-width:calc(100% - 12px);gap:1px}
+ #app #my-hand #my-hand-label{font-size:20px;line-height:24px;font-weight:800;color:#f6e3ad}
+ #app #my-hand #my-draw-hint{font-size:14px;line-height:18px;color:#e5d9b6}
+ #app #my-hand .hand-status{font-size:12px;line-height:14px}
+ #app .action-buttons .btn{font-size:14px;font-weight:700}
+ #app .quick-bets .btn{font-size:13px}
+ #app .action-caption strong{font-size:13px}
+}
+@media(min-width:1800px) and (min-height:900px){#app #my-hand #my-hand-label{font-size:18px;line-height:21px}#app #my-hand #my-draw-hint{font-size:13px;line-height:16px}}
+/* A brief screen-center all-in announcement; no layout or input ownership. */
+.allin-announcement{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;width:min(88vw,720px);text-align:center;pointer-events:none;isolation:isolate;animation:allinEntrance 1.05s ease-out both}
+.allin-announcement small{display:block;color:#ffdd86;font-size:clamp(14px,2vw,22px);font-weight:800;letter-spacing:.28em;line-height:1.4;text-shadow:0 2px 6px #241005}
+.allin-announcement strong{position:relative;display:block;color:#fff0b6;font-size:clamp(28px,4.8vw,68px);font-weight:900;line-height:1.25;overflow-wrap:anywhere;text-shadow:0 3px 0 #863213,0 7px 16px #180b06,0 0 24px #ffb43e}
+.allin-halo{position:absolute;z-index:-1;inset:-45px -10px;background:radial-gradient(ellipse,#8e3015e8 0%,#381708c9 40%,transparent 72%);transform:skewX(-12deg)}
+.allin-halo:after{content:'';position:absolute;inset:23% 12%;border-top:2px solid #ffd27c;border-bottom:2px solid #f79b4e;box-shadow:0 7px 20px #e77c2544;transform:skewX(-15deg)}
+.allin-spark{position:absolute;top:50%;left:50%;width:15px;height:15px;border:3px dashed #ffe2a0;border-radius:50%;background:#b94b27;box-shadow:0 2px 5px #201006;animation:allinSpark 1.05s ease-out both}
+@keyframes allinEntrance{0%{opacity:0;transform:translate(-50%,-50%) scale(.55)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}32%,78%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.04)}}
+@keyframes allinSpark{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}18%{opacity:1}80%{opacity:.7}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--spin)) scale(.7)}}
+@media(max-width:600px){.allin-announcement strong{font-size:clamp(27px,7vw,38px)}.allin-spark{width:11px;height:11px}.allin-halo{inset:-28px -5px}}
+@media(prefers-reduced-motion:reduce){.allin-announcement{animation:none}.allin-spark{display:none}}
+
+@media(min-width:961px) and (min-height:501px){#app #my-hand .hand-status{width:auto;max-width:none;white-space:nowrap;text-align:center;flex-shrink:0}#app #my-hand #my-draw-hint{white-space:nowrap;overflow-wrap:normal}}
+
+/* Victory remains readable for six seconds; desktop type doubles exactly. */
+@media(min-width:961px){.victory-title{font-size:clamp(44px,6vw,72px);line-height:1.25;text-shadow:0 3px 4px #36270c,0 0 28px #ffd65c}.victory-player{column-gap:.35em;row-gap:0}}

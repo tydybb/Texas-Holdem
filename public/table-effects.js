@@ -10,7 +10,7 @@
     document.querySelectorAll('.deal-flight,.deal-deck').forEach(el=>el.remove());
     document.querySelectorAll('.dealing-hidden').forEach(el=>el.classList.remove('dealing-hidden'));
     for (const id of timers) clearTimeout(id); timers.clear(); revealing = false; baseline = true; busyUntil = 0;
-    document.querySelectorAll('.action-float,.showdown-title,.showdown-burst,.victory-title,.chip-flight,.table-bet-stack').forEach(el => el.remove());
+    document.querySelectorAll('.allin-announcement,.action-float,.showdown-title,.showdown-burst,.victory-title,.chip-flight,.table-bet-stack').forEach(el => el.remove());
     table()?.classList.remove('turn-transition','reveal-pending');
     document.querySelectorAll('.board .pcard').forEach(el=>{el.style.visibility='';});
   }
@@ -18,8 +18,15 @@
     const names = [...new Set((next.winnerDetails || []).filter(w => w.win > 0).map(w => w.name))];
     if (!names.length) return;
     const el = document.createElement('div'); el.className = 'victory-title';
-    el.textContent = `🏆 ${names.join('、')} 胜利`;
-    table()?.appendChild(el); later(() => el.remove(),2400);
+    el.textContent = '';
+    for(const name of names) {
+      const winner=next.winnerDetails.find(w=>w.name===name && w.win>0);
+      const row=document.createElement('div'); row.className='victory-player';
+      const title=document.createElement('strong'); title.textContent='🏆 '+name+' 胜利';
+      const hand=document.createElement('span'); hand.textContent=winner.reason==='showdown' ? (winner.desc || '摊牌获胜').split(' · ')[0] : '全员弃牌获胜';
+      row.append(title,hand); el.appendChild(row);
+    }
+    table()?.appendChild(el); later(() => el.remove(),6000);
     for(const winner of next.winnerDetails || []) {
       const player=(next.players||[]).find(p=>!p.empty&&p.name===winner.name);
       if(player)fly(point(document.getElementById('pot')),seatPoint(player.seat),winner.win);
@@ -43,6 +50,7 @@
     const faces=[...(cards?.querySelectorAll('.pcard')||[])].map(el=>el.getBoundingClientRect());
     const cardWidth=faces.length?(Math.max(...faces.map(r=>r.right))-Math.min(...faces.map(r=>r.left)))/scale:0;
     const side=p.x>root.offsetWidth/2?-1:1;
+    if(p.y>pot.y && !el.parentElement.classList.contains('self-seat'))return {x:p.x,y:p.y-el.offsetHeight/2-14};
     return {x:cp.x+side*(cardWidth/2+22),y:p.y>pot.y?p.y+(pot.y-p.y)*.3:cp.y};
   }
   function fly(from,to,amount) {
@@ -131,14 +139,30 @@
     if(wait)later(play,wait);else play();
   }
 
+  function announceAllIn(actions, next) {
+    const names=[...new Set(actions.filter(a=>a.allin && a.paid>0).map(a=>(next.players||[]).find(p=>p.seat===a.seat && !p.empty)?.name || a.name).filter(Boolean))];
+    if(!names.length)return;
+    document.querySelectorAll('.allin-announcement').forEach(el=>el.remove());
+    const el=document.createElement('div');el.className='allin-announcement';el.setAttribute('role','status');
+    const halo=document.createElement('div');halo.className='allin-halo';halo.setAttribute('aria-hidden','true');el.appendChild(halo);
+    for(let i=0;i<16;i++){
+      const chip=document.createElement('i');chip.className='allin-spark';chip.setAttribute('aria-hidden','true');
+      const angle=i*Math.PI/8;chip.style.setProperty('--x',Math.cos(angle)*(110+i%3*18)+'px');chip.style.setProperty('--y',Math.sin(angle)*(55+i%3*16)+'px');chip.style.setProperty('--spin',i*43+'deg');el.appendChild(chip);
+    }
+    const label=document.createElement('small');label.textContent='ALL IN';
+    const title=document.createElement('strong');title.textContent=names.join('、')+' 梭哈！';el.append(label,title);
+    document.body.appendChild(el);later(()=>el.remove(),1050);
+  }
   function present(previous, next) {
     const root = table(); if (!root) return;
     const key = `${next.room}:${next.handNo}`;
     if (key !== handKey) { reset(); handKey = key; }
     const skip = baseline; baseline = false;
-    if (skip || !previous || previous.room !== next.room || previous.handNo !== next.handNo || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (skip || !previous || previous.room !== next.room || previous.handNo !== next.handNo) return;
     const lastSeq = Math.max(0, ...(previous.actions || []).map(a => a.seq));
     const actions = (next.actions || []).filter(a => a.seq > lastSeq && ['call','raise','check','fold'].includes(a.action));
+    announceAllIn(actions,next);
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     for (const row of actions) {
       const seat = root.querySelector(`.seat[data-seat="${row.seat}"]`); if (!seat) continue;
       const el = document.createElement('div'); el.className = 'action-float' + (row.allin ? ' action-float-allin' : '') + ([2,3,4].includes(Number(seat.dataset.visual)) ? ' action-float-down' : '');

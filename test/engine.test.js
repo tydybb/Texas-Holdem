@@ -108,3 +108,19 @@ test('bestHand describes made ranks and kickers in readable showdown text', () =
   assert.equal(bestHand(cards('Ks Kh Kd As Ah 2c 3s')).desc, '葫芦 · K 三条 / A 一对');
   assert.match(handDesc(score('As Ah Kd Qc Js')), /^一对\(/, 'legacy handDesc remains compatible');
 });
+
+test('next card hints identify direct draws and never promise runner-runner or river upgrades',()=>{
+ const {nextCardHints}=require('../engine');
+ assert.ok(nextCardHints(cards('As Ks 9s 2s 3d')).includes('同花'));
+ assert.ok(nextCardHints(cards('As 2d 3h 4c 9s')).includes('顺子'));
+ assert.ok(nextCardHints(cards('5s 6d 8h 9c Ks')).includes('顺子'));
+ assert.ok(!nextCardHints(cards('As Ks 9s 2d 3d')).includes('同花'));
+ assert.deepEqual(nextCardHints(cards('As Ks 9s 2s 3d 4c 5h')),[]);
+ assert.equal(nextCardHints(cards('As Ah Ad Kc Ks'))[0],'四条');
+});
+
+test('draw hints omit ordinary pairing and two-pair possibilities',()=>{
+ const {nextCardHints}=require('../engine');
+ assert.deepEqual(nextCardHints(cards('8s Js 2h 5d Ac')),[]);
+ assert.ok(nextCardHints(cards('8s Js 2h 5d Ac 9h')).every(h=>!['一对','两对','三条'].includes(h)));
+});

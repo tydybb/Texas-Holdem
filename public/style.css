@@ -2673,8 +2673,8 @@ input[type=range] {
 #app .action-bar{min-height:112px;box-sizing:border-box}
 #app .action-bar.hidden{display:block!important;visibility:hidden;pointer-events:none}
 @media(max-height:500px) and (min-width:500px){#app .action-bar{min-height:145px}}
-.victory-title{position:absolute;left:50%;top:50%;z-index:31;transform:translate(-50%,-50%);width:88%;pointer-events:none;text-align:center;color:#fff0a8;font-weight:900;font-size:clamp(22px,3vw,36px);line-height:1.5;text-shadow:0 2px 3px #36270c,0 0 20px #ffd65c;background:radial-gradient(ellipse,#263524ef,transparent 72%);padding:15px 10px;animation:victoryPop 2.4s ease both}
-@keyframes victoryPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}15%,80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-55%) scale(1.04)}}
+.victory-title{position:absolute;left:50%;top:50%;z-index:31;transform:translate(-50%,-50%);width:88%;pointer-events:none;text-align:center;color:#fff0a8;font-weight:900;font-size:clamp(22px,3vw,36px);line-height:1.5;text-shadow:0 2px 3px #36270c,0 0 20px #ffd65c;background:radial-gradient(ellipse,#263524ef,transparent 72%);padding:15px 10px;animation:victoryPop 6s ease both}
+@keyframes victoryPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}6%,92%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-55%) scale(1.04)}}
 
 #app .action-bar{height:128px;flex:none}
 @media(max-height:500px) and (min-width:500px){#app .action-bar{height:160px}}

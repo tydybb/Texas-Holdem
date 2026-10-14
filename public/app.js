@@ -237,7 +237,7 @@ function connect() {
         playStateSounds(state, message);
         state = message; actionPending = rebuyPending = nextPending = false;
         if (Number.isFinite(message.serverTime)) serverOffset = message.serverTime - Date.now();
-        render(); window.fitPokerTable?.(); if (window.PokerTableEffects) window.PokerTableEffects.update(previousState, message, () => animateNewCards(animations)); else animateNewCards(animations); syncGameScroll(); break;
+        render(); window.PokerChat?.update(message); window.fitPokerTable?.(); if (window.PokerTableEffects) window.PokerTableEffects.update(previousState, message, () => animateNewCards(animations)); else animateNewCards(animations); syncGameScroll(); break;
         }
       case 'hole': break; // The state snapshot owns card rendering and the synchronized deal timeline.
       case 'log': appendLog(message.text); playLogSound(message.text); break;
@@ -411,7 +411,7 @@ function renderWinners() {
     return `<article class="winner-result"><div class="winner-title"><b>${esc(winner.name)}</b><span>+${number(winner.win)} 分</span></div>${pools}${result}</article>`;
   }).join('') + (details.some(w => w.reason === 'showdown') ? `<section class="showdown-comparison"><h3>比牌手牌</h3>${(state.revealed || []).map(player => `<div class="comparison-player"><div><b>${esc(player.name)}</b><span>${esc(player.desc || '')}</span></div><div class="comparison-cards">${renderCards((player.cards || []).slice(0, 2), true)}</div></div>`).join('')}</section>` : '') : '';
   if (['showdown','settlement'].includes(state.phase) && state.voluntaryReveals?.length) {
-    $('winner-panel').innerHTML += `<section class="showdown-comparison"><h3>弃牌后自愿亮牌</h3>${state.voluntaryReveals.map(player => `<div class="comparison-player"><b>${esc(player.name)}</b><div class="comparison-cards">${renderCards(player.cards, true)}</div></div>`).join('')}</section>`;
+    $('winner-panel').innerHTML += `<section class="showdown-comparison"><h3>自愿亮牌</h3>${state.voluntaryReveals.map(player => `<div class="comparison-player"><b>${esc(player.name)}</b><div class="comparison-cards">${renderCards(player.cards, true)}</div></div>`).join('')}</section>`;
   }
   if ($('table-detail-dialog').open) $('result-detail-copy').innerHTML = $('winner-panel').innerHTML;
 }
@@ -489,6 +489,9 @@ function render() {
   const liveBest = myBestCards(); const bestDesc = liveBest.length ? me.myBest.desc : '';
   $('my-hand-label').textContent = bestDesc ? bestDesc.split(' · ')[0] : '我的手牌';
   $('my-hand-label').setAttribute('title', bestDesc);
+  const draws=!spectating && !me?.folded && ['flop','turn'].includes(s.phase) ? me?.myDraws || [] : [];
+  $('my-draw-hint').textContent=draws.length ? '差一张'+draws.join(' / ') : '';
+  $('my-draw-hint').title='下一张公牌可能改善的牌型，不代表保证获胜';
   $('my-hand').classList.toggle('has-made-hand', Boolean(bestDesc));
   $('my-hand').classList.toggle('can-show-cards', Boolean(me?.canShowCards));
   if (me?.canShowCards) $('hand-status').textContent = '点手牌亮出 / 收起';
@@ -906,6 +909,8 @@ if (typeof ResizeObserver !== 'undefined') {
     const height=wrap.clientHeight,width=wrap.clientWidth;
     const compact=window.innerWidth>500 && (window.visualViewport?.height || window.innerHeight)<=500;
     table.classList.toggle('dense-table',height<330);
+    table.classList.toggle('roomy-table',window.innerWidth>960 && height>=480);
+    table.classList.toggle('grand-table',window.innerWidth>960 && height>=650);
     const middle=Math.min(height*.36,height<330?76:window.innerWidth>960?140:86);
     const side=(height-middle-16)/2;
     table.style.height=height+'px';table.style.gridTemplateRows=side+'px '+middle+'px '+side+'px';

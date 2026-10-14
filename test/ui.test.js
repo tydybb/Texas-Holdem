@@ -855,8 +855,8 @@ test('voluntary single-card reveal keeps the other card hidden in seat and detai
   s.players[0].folded=true;s.players[0].canShowCards=true;s.players[0].shownCardIndices=[0];
   b.receive(s);const cards=b.get('my-cards').querySelectorAll('.pcard');assert.equal(cards[0].classList.contains('shown-card'),true);assert.equal(cards[1].classList.contains('shown-card'),false);
   cards[1].click();assert.equal(b.sockets[0].sent.at(-1).type,'show-cards');assert.equal(b.sockets[0].sent.at(-1).index,1);cards[0].click();assert.equal(b.sockets[0].sent.at(-1).index,0);
-  const html=b.get('winner-panel').innerHTML;assert.match(html,/弃牌后自愿亮牌/);assert.match(html,/aria-label="K♥"/);assert.doesNotMatch(html,/null/);
-  b.receive(s);assert.equal((b.get('winner-panel').innerHTML.match(/弃牌后自愿亮牌/g)||[]).length,1);
+  const html=b.get('winner-panel').innerHTML;assert.match(html,/自愿亮牌/);assert.match(html,/aria-label="K♥"/);assert.doesNotMatch(html,/null/);
+  b.receive(s);assert.equal((b.get('winner-panel').innerHTML.match(/自愿亮牌/g)||[]).length,1);
 });
 
 test('daily history pairs revealed hands with players and never uses folded or private entry cards',()=>{

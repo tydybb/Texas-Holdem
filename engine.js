@@ -100,4 +100,14 @@ function buildPots(participants) {
   return pots;
 }
 
-module.exports = { cardStr, score5, scoreNum, best7, bestHand, handDesc, buildPots };
+// Only known personal/public cards are used; never inspect the remaining deck.
+function nextCardHints(cards) {
+  if (cards.length < 5 || cards.length > 6) return [];
+  const current = bestHand(cards).score[0], possible = new Set();
+  for(let card=0;card<52;card++) if(!cards.includes(card)) {
+    const category=bestHand([...cards,card]).score[0];
+    if(category>=4 && category>current) possible.add(category);
+  }
+  return [...possible].sort((a,b)=>b-a).slice(0,2).map(category=>HAND_NAMES[category]);
+}
+module.exports = { nextCardHints, cardStr, score5, scoreNum, best7, bestHand, handDesc, buildPots };

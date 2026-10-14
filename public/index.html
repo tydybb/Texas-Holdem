@@ -82,8 +82,9 @@
         <section id="next-waiting" class="next-waiting hidden" aria-label="等待确认的玩家" role="status"></section>
         <button id="table-details" class="btn ghost">下注与结算明细</button>
         </div>
+        <section id="table-chat" class="table-chat" aria-label="本桌聊天"><div class="chat-heading"><strong>本桌聊天</strong><button id="chat-toggle" type="button" aria-label="收起聊天记录">−</button></div><div id="chat-history" role="log" aria-label="聊天记录"></div><form id="chat-form"><input id="chat-input" maxlength="120" autocomplete="off" aria-label="聊天内容" placeholder="和牌友聊两句…"><button type="submit">发送</button></form></section>
         <div id="player-dock" class="player-dock" aria-label="我的手牌与操作">
-        <section id="my-hand" class="my-hand hidden" aria-label="我的手牌"><div class="hand-caption"><p class="eyebrow">YOUR HAND</p><span id="my-hand-label">我的手牌</span></div><div id="my-cards" class="my-cards"></div><div id="hand-status" class="hand-status"></div></section>
+        <section id="my-hand" class="my-hand hidden" aria-label="我的手牌"><div class="hand-caption"><p class="eyebrow">YOUR HAND</p><span id="my-hand-label">我的手牌</span><small id="my-draw-hint"></small></div><div id="my-cards" class="my-cards"></div><div id="hand-status" class="hand-status"></div></section>
         <section id="action-bar" class="action-bar hidden" aria-label="本轮操作">
           <div class="action-caption"><strong id="action-hint">轮到你行动</strong><span id="action-countdown"></span></div>
           <div class="action-buttons"><button id="a-fold" data-key="F" class="btn danger">弃牌</button><button id="a-check" data-key="C" class="btn ghost">过牌</button><button id="a-call" data-key="C" class="btn primary">跟注</button><button id="a-allin" data-key="A" class="btn warn">全下</button></div>
@@ -150,6 +151,6 @@
     <h2 id="allin-title">确认全下</h2><p id="allin-description"></p><p class="score-note">行动倒计时继续，确认后不可撤回。</p>
     <div class="allin-dialog-actions"><button id="allin-cancel" class="btn ghost" autofocus>取消</button><button id="allin-confirm" class="btn danger">确定全下</button></div>
   </dialog>
-<script src="/table-effects.js?v={{APP_VERSION}}"></script><script src="/app.js?v={{APP_VERSION}}"></script>
+<script src="/table-effects.js?v={{APP_VERSION}}"></script><script src="/chat.js?v={{APP_VERSION}}"></script><script src="/app.js?v={{APP_VERSION}}"></script>
 </body>
 </html>
