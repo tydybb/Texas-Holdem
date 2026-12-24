@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 100" preserveAspectRatio="none">
+<defs>
+ <radialGradient id="b"><stop stop-color="#236578"/><stop offset="1" stop-color="#071727"/></radialGradient>
+ <linearGradient id="g" x2=".8" y2="1"><stop stop-color="#d89a48"/><stop offset=".48" stop-color="#fff1bc"/><stop offset="1" stop-color="#c18336"/></linearGradient>
+ <pattern id="p" width="12" height="14" patternUnits="userSpaceOnUse"><path d="M0 7 6 0 12 7 6 14Z" fill="none" stroke="#7be0cf" stroke-opacity=".23"/><circle cx="6" cy="7" r="1" fill="#e6ca7b" opacity=".55"/></pattern>
+ <path id="fan" d="M7 7h58v17L48 7 36 23 24 7 7 24zm10 8L36 32l19-17M26 7l10 24L46 7M36 7v15"/>
+</defs>
+<rect x="1" y="1" width="70" height="98" rx="6" fill="url(#b)" stroke="url(#g)" stroke-width="2"/>
+<rect x="4" y="4" width="64" height="92" rx="4" fill="url(#p)" stroke="#f8d589"/>
+<g fill="none" stroke="url(#g)"><use href="#fan"/><use href="#fan" transform="rotate(180 36 50)"/><path d="M6 50 36 19 66 50 36 81Z" stroke-width="2"/><circle cx="36" cy="50" r="19" fill="#0b3445"/></g>
+<path fill="url(#g)" d="M36 34C31 42 22 45 23 53Q25 63 35 56L31 64H41L37 56Q47 63 49 53C50 45 41 42 36 34Z"/>
+</svg>

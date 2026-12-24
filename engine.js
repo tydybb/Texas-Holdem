@@ -100,14 +100,49 @@ function buildPots(participants) {
   return pots;
 }
 
-// Only known personal/public cards are used; never inspect the remaining deck.
-function nextCardHints(cards) {
-  if (cards.length < 5 || cards.length > 6) return [];
-  const current = bestHand(cards).score[0], possible = new Set();
-  for(let card=0;card<52;card++) if(!cards.includes(card)) {
-    const category=bestHand([...cards,card]).score[0];
-    if(category>=4 && category>current) possible.add(category);
+// Enumerate hypothetical next cards from public information only. These are
+// possible improvements, not guaranteed winning outs or knowledge of the deck.
+function nextCardDraws(hole, board) {
+  if(hole.length!==2 || ![3,4].includes(board.length)) return [];
+  const known=[...hole,...board], current=bestHand(known).score[0];
+  const groups=new Map();
+  for(let candidate=0;candidate<52;candidate++) {
+    if(known.includes(candidate))continue;
+    const after=[...known,candidate], boardAfter=[...board,candidate];
+    const shared=boardAfter.length===5?score5(boardAfter):null;
+    for(let a=0;a<after.length-4;a++)for(let b=a+1;b<after.length-3;b++)
+    for(let c=b+1;c<after.length-2;c++)for(let d=c+1;d<after.length-1;d++)for(let e=d+1;e<after.length;e++) {
+      const five=[after[a],after[b],after[c],after[d],after[e]];
+      if(!five.includes(candidate))continue;
+      const score=score5(five),category=score[0];
+      if(category<4 || category<=current)continue;
+      // A private kicker next to four board cards is not a personal quad draw.
+      const core=category===7?five.filter(card=>(card>>2)===score[1]):five;
+      if(!core.some(card=>hole.includes(card)))continue;
+      if(shared && scoreNum(shared)>=scoreNum(score))continue;
+      // A straight-flush out also completes both the flush and the straight.
+      for(const target of category===8?[8,5,4]:[category]) {
+        if(target<=current)continue;
+        if(!groups.has(target))groups.set(target,{outs:new Set(),support:new Set()});
+        const group=groups.get(target);group.outs.add(candidate);
+        for(const card of core)if(card!==candidate)group.support.add(card);
+      }
+    }
   }
-  return [...possible].sort((a,b)=>b-a).slice(0,2).map(category=>HAND_NAMES[category]);
+  return [...groups].sort(([a],[b])=>b-a).map(([category,group])=>{
+    const outs=[...group.outs].sort((a,b)=>a-b);
+    const suit=outs[0]&3;
+    const anySuit=category===5 && outs.every(card=>(card&3)===suit) && outs.length===13-known.filter(card=>(card&3)===suit).length;
+    const ranks=[...new Set(outs.map(card=>card>>2))];
+    const needed=anySuit?'任意'+SUIT_NAMES[suit]:ranks.map(rank=>{
+      const matching=outs.filter(card=>(card>>2)===rank);
+      return matching.length===4-known.filter(card=>(card>>2)===rank).length?RANK_NAMES[rank]:matching.map(cardStr).join('、');
+    }).join(' / ');
+    return {category,name:HAND_NAMES[category],count:outs.length,needed,outs:outs.map(cardStr),supportCards:[...group.support].map(cardStr)};
+  });
 }
-module.exports = { nextCardHints, cardStr, score5, scoreNum, best7, bestHand, handDesc, buildPots };
+function nextCardHints(cards) {
+  return nextCardDraws(cards.slice(0,2),cards.slice(2)).map(draw=>draw.name);
+}
+
+module.exports = { nextCardHints, nextCardDraws, cardStr, score5, scoreNum, best7, bestHand, handDesc, buildPots };

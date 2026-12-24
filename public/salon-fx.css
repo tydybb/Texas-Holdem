@@ -1,0 +1,311 @@
+/* All stage effects keep the server's deal, collection and reveal beats. */
+.deal-flight,.deal-deck {
+  background:#092333 url('/salon/back.svg') center/100% 100% no-repeat;
+  border:1px solid #f6dfac;
+  box-shadow:0 8px 12px #01081388,0 0 12px #ffd68a66;
+}
+.deal-deck {
+  transform:translate(-50%,-50%) rotate(-12deg);
+  box-shadow:1px 2px #d8c594,2px 3px #1e3444,3px 5px #f9ecc8,4px 6px #0e1722,6px 10px 13px #01111fb3;
+}
+.deal-flight::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 20%,#fff9ccaa 50%,transparent 80%) 100% 50% / 240% 100%;
+  animation:salonGlint .22s ease-out both;
+}
+@keyframes salonGlint{to{background-position:-30% 50%}}
+
+#app .chip-flight {
+  --face:#da4336;--edge:#732b1f;
+  display:flex;align-items:center;gap:5px;animation:none;filter:none;
+  border:1px solid #dbb98780;background:#071520f2;
+  padding:4px 8px;color:#fff5d3;
+  box-shadow:0 6px 9px #02121d88,0 0 10px #f5d09a55;
+}
+#app .chip-flight[data-kind="payout"]{--face:#ffc64e;--edge:#9a510f;border-color:#ffe08e}
+#app .chip-flight[data-kind="collect"]{--face:#239988;--edge:#062f35}
+#app .chip-flight::before{display:none}
+#app .chip-flight .chip-fan{display:inline-block;width:1.9em;height:1.45em;position:relative;margin:0}
+#app .chip-flight[data-kind] .chip-fan i {
+  position:absolute;width:1.5em;height:.85em;bottom:calc(.05em + var(--i)*.19em);
+  left:calc(var(--i)*.09em);border-radius:50%;border:0;
+  box-shadow:0 2px 0 var(--edge),inset 0 0 0 .04em #ffeda599;
+  background:radial-gradient(ellipse,var(--face) 0 36%,#fff2d0 38% 44%,transparent 46%),
+             repeating-conic-gradient(var(--face) 0 30deg,#fff5dd 31deg 45deg);
+  animation:salonChips .42s ease both;
+}
+@keyframes salonChips{50%{transform:translate(calc((var(--i) - 1.5)*.35em),calc(var(--i)*-.22em)) rotate(-14deg)}}
+#app .chip-impact {
+  position:absolute;z-index:18;pointer-events:none;width:24px;height:14px;border:2px solid #a6fff0;
+  border-radius:50%;box-shadow:0 0 8px #53ffe880;animation:salonRipple .48s ease-out both;
+}
+#app .chip-impact.payout{border-color:#ffe89e;box-shadow:0 0 16px #ffd954aa}
+@keyframes salonRipple{from{transform:translate(-50%,-50%) scale(.7)}to{opacity:0;transform:translate(-50%,-50%) scale(3.4)}}
+
+#app .seat .action-float {
+  --light:#ffeeae;--shade:#e1a958;color:#251508;
+  padding:.24em .62em;font-size:clamp(15px,2vw,26px);letter-spacing:0;
+  border:1px solid var(--light);border-radius:5px;overflow:hidden;
+  text-shadow:0 1px #fff5;box-shadow:0 4px 8px #0007,0 0 11px #ecc77d44;
+  background:linear-gradient(var(--light),var(--shade));
+  --rise:-85%;animation-name:salonAction;
+}
+#app .seat .action-float-down{--rise:7%}
+@keyframes salonAction{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}
+  23%,76%{opacity:1;transform:translate(-50%,var(--rise))}
+  100%{opacity:0;transform:translate(-50%,calc(var(--rise)*1.3)) scale(1.04)}
+}
+#app .seat .action-float[data-action="check"]{--light:#d5ffe8;--shade:#6ad5b1;color:#0a342e}
+#app .seat .action-float[data-action="fold"]{--light:#95a8b1;--shade:#61798a;color:#07121f}
+#app .seat .action-float.action-float-allin{--light:#ff9361;--shade:#a12018;color:#fff7dd;text-shadow:0 1px 4px #600e0a}
+#app .action-float::after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(108deg,transparent 42%,#fff8 50%,transparent 58%) 100% 50% / 240% 100%;
+  animation:salonGlint .55s ease-out .13s both;
+}
+#app .street-announcement {
+  top:50%;left:50%;color:#fff4c5;letter-spacing:.17em;padding:.2em 2em;
+  font-size:clamp(24px,2.1vw,36px);
+  background:linear-gradient(90deg,transparent,#0b2431 24% 76%,transparent);
+  text-shadow:0 2px 8px #05101a;animation:salonStreet .74s ease both;
+}
+#app .street-announcement::before,#app .street-announcement::after {
+  content:"";position:absolute;left:0;right:0;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,#f0c47c,#fff8b2,#f0c47c,transparent);
+}
+#app .street-announcement::after{top:auto;bottom:0}
+@keyframes salonStreet{
+  0%{transform:translate(-50%,-50%) scaleX(.35);opacity:0}
+  22%,65%{transform:translate(-50%,-50%);opacity:1}
+  100%{transform:translate(-50%,-65%) scale(1.08);opacity:0}
+}
+
+/* The red flare lasts for one bet, before any showdown reveal. */
+#app .allin-announcement {
+  position:absolute;left:50%;top:50%;width:92%;z-index:32;max-width:900px;
+  pointer-events:none;animation:salonAllIn 1.05s cubic-bezier(.22,.72,.2,1) both;
+}
+#app .allin-announcement strong {
+  display:block;position:relative;font-size:clamp(26px,6vw,88px);
+  font-weight:1000;line-height:1.25;color:#fff3ce;letter-spacing:.02em;
+  text-shadow:0 .04em #9b210d,0 .07em #69260f,0 0 22px #ff9e3870;
+}
+#app .allin-announcement small {
+  position:relative;display:block;font:bold clamp(14px,1.5vw,22px)/1.25 Georgia,serif;
+  letter-spacing:.3em;color:#ffcc77;text-shadow:0 1px 3px #230402;
+}
+#app .allin-announcement small::before,#app .allin-announcement small::after{
+  content:"";display:inline-block;width:3em;height:.42em;vertical-align:middle;
+  margin:0 .6em .16em .3em;
+  background:linear-gradient(90deg,transparent,#f4bc5e 66%,#fff4c9);
+  clip-path:polygon(0 42%,70% 42%,77% 0,84% 42%,95% 42%,100% 50%,95% 58%,84% 58%,77% 100%,70% 58%,0 58%);
+}
+#app .allin-announcement small::after{transform:rotate(180deg);margin-inline:.3em .6em}
+#app .allin-halo{
+  inset:-12% 0;transform:skewX(-14deg);
+  background:linear-gradient(90deg,transparent,#480a0a9c 9%,#631415 24%,#bd281e 50%,#631415 76%,#480a0a9c 91%,transparent);
+}
+#app .allin-halo::before,#app .allin-halo::after {
+  content:"";position:absolute;inset:0 0 auto;height:3px;transform:none;
+  border:0;box-shadow:0 0 15px #ef5b32;
+  background:linear-gradient(90deg,transparent,#ce5017,#ffd574 31%,#fffde2 36%,#ffd574 45%,#ce5017,transparent);
+}
+#app .allin-halo::after {inset:auto 0 0;transform:rotate(180deg)}
+#app .allin-announcement::before{
+  content:"";position:absolute;z-index:-2;inset:-65% -12%;
+  background:radial-gradient(closest-side,#e94c1b 4%,#9d1b0ea6 54%,transparent);
+}
+@keyframes salonAllIn{
+  0%{opacity:0;transform:translate(-50%,-50%) scaleX(.22) skewX(-20deg)}
+  18%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}
+  33%,79%{opacity:1;transform:translate(-50%,-50%)}
+  100%{opacity:0;transform:translate(-50%,-50%) scaleX(1.1) scaleY(.7)}
+}
+.fx-spray{position:absolute;inset:0;z-index:30;overflow:hidden;pointer-events:none}
+.fx-spray i {
+  position:absolute;left:50%;top:50%;width:7px;height:16px;
+  background:linear-gradient(100deg,#e1a544,#fff3a3,#c07617);
+  animation:salonConfetti 1.52s cubic-bezier(.17,.75,.32,1) both;
+}
+.fx-spray i:nth-child(2n){rotate:72deg}
+.fx-spray i:nth-child(3n){rotate:133deg;background:#a0f3dd;width:5px;height:11px}
+.fx-spray i:nth-child(5n){width:1.2em;height:1.2em;background:url('/fx-coin.svg') center/contain no-repeat}
+.fx-spray.flare i{
+  width:4px;height:15px;background:#ffda85;border-radius:100%;
+  box-shadow:0 0 6px #ff832c,0 0 12px #ff5722;
+  animation-duration:.89s;
+}
+@keyframes salonConfetti{
+  0%{opacity:0;transform:translate(0,0) rotate(0) scale(.5)}
+  18%,59%{opacity:1}
+  60%{transform:translate(var(--x),var(--y)) rotate(240deg) rotateY(160deg)}
+  100%{opacity:0;transform:translate(calc(var(--x)*1.11),calc(var(--y) + 76px)) rotate(300deg) rotateY(270deg)}
+}
+
+/* Keep the result neutral on every seat until the cards turn over. */
+#app .reveal-pending .seat .seat-info {
+  background:var(--club-surface);border-color:transparent;
+  box-shadow:inset 0 0 0 1px #a78c5c,0 4px 10px #0008;
+}
+#app .reveal-pending .seat .seat-info::after {visibility:hidden}
+#app .reveal-pending .seat .seat-avatar {border-color:#bf9963;box-shadow:none}
+#app .reveal-pending .seat:not(.folded) .chips {position:relative;visibility:hidden}
+#app .reveal-pending .seat:not(.folded) .chips::before {
+  content:"···";position:absolute;left:0;visibility:visible;
+  letter-spacing:.12em;color:#edd198;
+}
+#app:has(.reveal-pending) #rebuy-bar {visibility:hidden}
+#app:not(:has(.reveal-pending)) :is(.board .winning-card .pcard,.seat-cards .pcard.fx-winning,#my-cards .pcard.fx-winning) {
+  border-color:#ffe996;outline:2px solid #ffe488;outline-offset:0;
+  box-shadow:0 0 13px 3px #ffbd3f96,inset 0 0 8px #ffce5d6e;
+}
+#app .showdown-title {
+  padding-left:.1em;letter-spacing:.1em;font-size:clamp(55px,9vw,142px);line-height:1.2;
+  text-shadow:0 .03em 0 #db9a3c,0 .06em 0 #815121,0 8px 12px #020e16,0 0 36px #ffc862;
+  animation:salonReveal .9s cubic-bezier(.18,.72,.3,1) both;
+}
+#app .showdown-burst{
+  background:radial-gradient(closest-side,#061927 0%,#061927ec 25%,transparent 96%);
+  animation:salonDarken .9s ease var(--fx-delay) both;
+}
+#app .showdown-burst::before{
+  content:"";position:absolute;top:50%;left:50%;height:94%;max-width:94%;aspect-ratio:1;
+  background:url('/fx-rose.svg') center/contain no-repeat;
+  animation:salonRose .9s cubic-bezier(.1,.7,.3,1) var(--fx-delay) both;
+}
+#app .showdown-coin{
+  width:clamp(13px,2vw,34px);height:auto;aspect-ratio:1;border:0;
+  background:url('/fx-coin.svg') center/contain no-repeat;box-shadow:0 0 12px #ffd46866;
+  animation:coinBurst .9s cubic-bezier(.12,.72,.3,1) var(--fx-delay) both;
+}
+#app .showdown-coin:nth-child(odd){width:clamp(10px,1.35vw,20px)}
+@keyframes salonReveal {
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.26)}
+  33%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}
+  60%,79%{opacity:1;transform:translate(-50%,-50%)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.26)}
+}
+@keyframes salonRose{
+  from{transform:translate(-50%,-50%) rotate(-90deg) scale(.35);opacity:0}
+  to{transform:translate(-50%,-50%) rotate(12deg);opacity:1}
+}
+@keyframes salonDarken{0%,100%{opacity:0}25%,78%{opacity:1}}
+
+/* A broad ribbon for the result. The compact second beat reuses the pot row. */
+#app .victory-title {
+  isolation:isolate;pointer-events:none;
+  width:min(94%,960px);padding:.36em min(12%,120px);
+  color:#ffefbe;font-weight:900;
+  font-size:clamp(44px,5.25vw,72px);
+  text-shadow:0 2px #8d5725,0 4px 9px #000b;
+  background:none;animation:salonWin 2.6s cubic-bezier(.22,.75,.25,1) both;
+}
+#app .victory-title::before {
+  content:"";position:absolute;inset:-4% 0;z-index:-1;
+  background:url('/fx-ribbon.svg') center/100% 100% no-repeat;
+  filter:drop-shadow(0 12px 8px #020e19ad);
+}
+#app .victory-title::after {
+  content:"";z-index:-2;position:absolute;inset:-74% -20%;
+  background:radial-gradient(closest-side,#f1ba57a8,#f1ba5733 43%,transparent 85%);
+}
+#app .victory-player {
+  display:grid;align-items:center;grid-template-columns:auto auto;
+  justify-content:center;justify-items:center;gap:.12em .25em;
+  white-space:nowrap;padding:0;
+}
+#app .victory-player::before {
+  content:"";grid-row:1/3;width:1.6em;height:1.5em;
+  background:url('/fx-cup.svg') center/contain no-repeat;
+  filter:drop-shadow(0 3px 4px #090b14bb);
+  animation:salonCup .62s cubic-bezier(.17,.77,.22,1) both;
+}
+#app .victory-player strong{min-width:5.9em;font-size:inherit;line-height:1.12;color:#ffefbe}
+#app .victory-player>span {
+  grid-column:2;grid-row:2;justify-self:start;
+  color:#f7e0b0;line-height:1.18;font-size:.35em;text-shadow:0 1px 3px #020d1d;
+}
+#app .victory-player .victory-award {
+  display:block;grid-column:2;grid-row:2;justify-self:end;
+  font-size:.37em;line-height:1.18;color:#aaffdc;font-weight:700;
+  font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #020d1d;
+}
+#app .victory-title.multiple-winners {
+  width:min(96%,1100px);display:flex;align-items:center;justify-content:center;
+  gap:10px 18px;flex-wrap:wrap;padding:24px 4%;font-size:clamp(24px,3vw,46px);
+}
+#app .victory-title.multiple-winners::before{inset:-4% -8%}
+#app .table-outer .victory-title.multiple-winners .victory-player {
+  flex:0 0 29%;gap:5px;display:flex;flex-flow:column;max-width:none;padding:0;
+}
+#app .table-outer .multiple-winners .victory-player::before{display:none}
+#app .table-outer .multiple-winners.victory-title .victory-player strong{font-size:inherit;min-width:0}
+#app .table-outer .multiple-winners.victory-title .victory-player span,
+#app .table-outer .multiple-winners.victory-title .victory-player small{font-size:.52em}
+#app .table-outer.dense-table .victory-title.multiple-winners{padding:10px 4%;font-size:24px;gap:4px}
+#app .pot-wrap {position:relative}
+#app .pot-wrap:has(.fx-docked)>:is(#pot,#pot-chips){visibility:hidden}
+#app .pot-wrap .victory-title.fx-docked {
+  display:flex;flex-wrap:nowrap;align-items:center;gap:.45em;
+  width:max-content;max-width:none;padding:.2em 1.1em;
+  font-size:clamp(13px,1.25vw,18px);line-height:1.12;
+  white-space:nowrap;text-shadow:none;
+  background:linear-gradient(100deg,#072b31,#061c2b);
+  box-shadow:inset 0 0 0 1px #d6ae60aa;
+  border-radius:2em;animation:salonDock .26s ease-out both;
+}
+#app .pot-wrap .fx-docked::before {
+  display:block;position:static;width:1.2em;height:1.1em;filter:none;
+  background:url('/fx-cup.svg') center/contain no-repeat;
+}
+#app .fx-docked .victory-player::before,#app .fx-docked::after{display:none}
+#app .fx-docked .victory-player{display:flex;flex-wrap:nowrap;gap:.65em}
+#app .fx-docked .victory-player .victory-award{flex:none}
+#app .fx-docked .victory-player strong{min-width:0}
+#app .fx-docked .victory-player>span,#app .fx-docked .victory-player .victory-award{font-size:.92em}
+#app .winner-seat .seat-avatar::after,#app .dense-table .winner-seat .name::before {
+  content:"";display:block;width:25px;height:18px;top:-14px;
+  background:url("/fx-crown.svg") center/contain no-repeat;
+  filter:drop-shadow(0 1px 2px #543210);
+}
+#app .dense-table .winner-seat .name::before{
+  top:-10px;right:3px;width:17px;height:12px;bottom:auto;
+}
+@keyframes salonCup {
+  0%,18%{opacity:0;transform:scale(.28) rotate(-24deg)}
+  66%{opacity:1;transform:scale(1.12) rotate(6deg)}
+  100%{transform:scale(1)}
+}
+@keyframes salonWin{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}
+  10%{opacity:1;transform:translate(-50%,-50%) scale(1.035)}
+  16%,92%{opacity:1;transform:translate(-50%,-50%)}
+  100%{opacity:0;transform:translate(-50%,-20%) scale(.72)}
+}
+@keyframes salonDock{from{opacity:0;transform:translate(-50%,-50%) scale(.9)}to{opacity:1;transform:translate(-50%,-50%)}}
+@media(max-width:960px), (max-height:500px){
+  #app .winner-seat .seat-avatar::after{width:17px;height:12px;top:-9px}
+  #app .victory-title{font-size:clamp(25px,7vw,42px);padding:.8em 8%}
+  #app .victory-title::before{inset:-3% -8%}
+  #app .victory-player>span,#app .victory-player .victory-award{font-size:.43em}
+  #app .victory-player strong{min-width:6.55em}
+  #app .victory-player::before{width:1.45em}
+  #app .pot-wrap .victory-title.fx-docked{font-size:12px;padding:.25em .6em}
+  #app .table-outer .victory-title.multiple-winners,#app .table-outer.dense-table .victory-title.multiple-winners{
+    font-size:clamp(15px,3.3vw,21px);gap:4px;padding:14px 0;
+  }
+  #app .table-outer .multiple-winners.victory-title .victory-player{gap:1px}
+  #app .table-outer .multiple-winners.victory-title .victory-player span,
+  #app .table-outer .multiple-winners.victory-title .victory-player small{font-size:max(.55em,10px)}
+  #app .seat .action-float{font-size:14px;padding:.22em .35em}
+  #app .allin-announcement strong{font-size:clamp(25px,7vw,42px)}
+  #app .allin-announcement small{font-size:13px}
+}
+@media(max-height:500px) and (min-width:500px){
+  #app .victory-title{font-size:clamp(23px,4.7vw,38px)}
+  #app .table-outer.dense-table .victory-title.multiple-winners{font-size:clamp(15px,2.8vw,19px)}
+}
+@media(prefers-reduced-motion:reduce){
+  #app .victory-title,#app .victory-player::before,#app .pot-wrap .victory-title.fx-docked,#app .allin-announcement{animation:none}
+}

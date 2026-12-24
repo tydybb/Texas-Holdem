@@ -74,7 +74,9 @@ function animateCard(card, event, order) {
   card.dataset.dealEvent = event;
   card.dataset.dealCount = String(Number(card.dataset.dealCount || 0) + 1);
   const baseTransform = window.getComputedStyle?.(card).transform || 'none';
-  if (card.animate) {
+  if(card.animate && window.innerWidth>960 && event.startsWith('board:')){
+    card.animate([{opacity:0,transform:'perspective(600px) rotateY(-88deg) translateY(-6px)'},{opacity:1,transform:'perspective(600px) rotateY(0deg) translateY(0)'}],{duration:430,delay:order*95,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
+  } else if (card.animate) {
     card.animate([{ opacity: 0, transform: `translateY(-18px) rotate(-9deg) scale(.92)${baseTransform === 'none' ? '' : ' ' + baseTransform}` }, { opacity: 1, transform: baseTransform }], { duration: 420, delay: order * 65, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' });
   } else {
     card.style.animation = 'none';
@@ -187,8 +189,11 @@ function showToast(text) {
 }
 function setConnection(text, status) {
   $('connection').textContent = text; $('connection').className = 'connection ' + status;
-  $('gate-connection').textContent = text; updateJoinBtn();
-  $('hall-connection').textContent = text;
+  for (const id of ['gate-connection', 'hall-connection']) {
+    $(id).textContent = text;
+    $(id).classList.toggle('online', status === 'online');
+  }
+  updateJoinBtn();
   $('enter-aquarium').disabled = !connected(); window.PokerAquarium?.connection(connected());
   for (const room of ['normal','tournament','cash']) $('enter-' + room).disabled = !connected();
 }
@@ -237,7 +242,10 @@ function connect() {
         playStateSounds(state, message);
         state = message; actionPending = rebuyPending = nextPending = false;
         if (Number.isFinite(message.serverTime)) serverOffset = message.serverTime - Date.now();
-        render(); window.PokerChat?.update(message); window.fitPokerTable?.(); if (window.PokerTableEffects) window.PokerTableEffects.update(previousState, message, () => animateNewCards(animations)); else animateNewCards(animations); syncGameScroll(); break;
+        render(); window.fitPokerTable?.(); window.PokerChat?.update(message);
+        if (window.PokerTableEffects) window.PokerTableEffects.update(previousState, message, () => animateNewCards(animations));
+        else animateNewCards(animations);
+        syncGameScroll(); break;
         }
       case 'hole': break; // The state snapshot owns card rendering and the synchronized deal timeline.
       case 'log': appendLog(message.text); playLogSound(message.text); break;
@@ -272,7 +280,12 @@ function resetSession({ preserveStoredToken = false } = {}) {
   lastPersonalTurn = null; audioBaseline = false; setMobilePage(0);
   animationBaseline = true;
   scrollHandNo = null; scrolledResultKey = null;
-  document.querySelectorAll('.role').forEach(btn => btn.classList.remove('selected'));
+  document.querySelectorAll('.role').forEach(btn => {
+    btn.classList.remove('selected');
+    btn.setAttribute('aria-pressed', 'false');
+  });
+  $('g-pass').value = '';
+  setPassVisible(false);
   $('hall').classList.add('hidden'); $('cash-overlay').classList.add('hidden'); $('app').classList.add('hidden'); $('gate').classList.remove('hidden'); $('hist-overlay').classList.add('hidden'); $('mode-overlay').classList.add('hidden'); seenModeVote = null; modeRecordRequest++;
   renderCardGroup($('my-cards')); $('log').innerHTML = ''; $('h-leave').classList.remove('armed'); $('h-leave').textContent = '离桌'; updateJoinBtn();
 }
@@ -285,22 +298,29 @@ function renderLobby(message) {
   document.querySelectorAll('.role').forEach(btn => {
     const taken = (message.taken || []).includes(btn.dataset.name) || (message.spectating || []).includes(btn.dataset.name);
     btn.classList.toggle('taken', taken); btn.disabled = taken;
-    btn.setAttribute('aria-pressed', btn.dataset.name === chosenName ? 'true' : 'false');
-    const hint = btn.querySelector ? btn.querySelector('small') : null;
-    if (hint) hint.textContent = taken ? '已在牌桌' : '点击入座';
     if (taken && chosenName === btn.dataset.name && !joining) { chosenName = null; btn.classList.remove('selected'); }
+    btn.setAttribute('aria-pressed', String(btn.dataset.name === chosenName));
+    const hint = btn.querySelector('small');
+    if (hint) hint.textContent = taken ? '已在线' : '';
   }); updateJoinBtn();
 }
 function updateJoinBtn() {
   $('g-join').disabled = !chosenName || !connected() || joining;
-  $('g-join').textContent = joining ? '正在进入…' : !chosenName ? '选择角色后进入大厅' : '进入大厅';
+  $('g-join').textContent = joining ? '正在进入…' : '进入大厅';
 }
+function setPassVisible(visible) {
+  $('g-pass').type = visible ? 'text' : 'password';
+  $('show-pass').setAttribute('aria-pressed', String(visible));
+  $('show-pass').setAttribute('aria-label', visible ? '隐藏口令' : '显示口令');
+}
+$('show-pass').onclick = () => setPassVisible($('g-pass').type === 'password');
 document.querySelectorAll('.role').forEach(btn => {
   btn.onclick = () => {
     unlockAudio();
     if (btn.classList.contains('taken')) return;
     document.querySelectorAll('.role').forEach(other => { other.classList.remove('selected'); other.setAttribute('aria-pressed', 'false'); });
     btn.classList.add('selected'); btn.setAttribute('aria-pressed', 'true'); chosenName = btn.dataset.name; $('g-err').textContent = '';
+    playAudio('check');
     if (intentionalLeave && (!ws || ws.readyState > 1)) { intentionalLeave = false; connect(); }
     updateJoinBtn();
   };
@@ -329,12 +349,32 @@ function renderSuit(suit, className) {
   const symbol = CARD_SUITS[suit];
   return symbol ? `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${symbol.path}"></path></svg>` : `<span class="${className}" aria-hidden="true">${esc(suit)}</span>`;
 }
+// Positions in a 48 x 60 box, with lower pips turned towards the opposite corner.
+const PIP_ROWS = {
+  2: [[8,1],[52,1]],
+  3: [[8,1],[30,1],[52,1]],
+  4: [[8,2],[52,2]],
+  5: [[8,2],[30,1],[52,2]],
+  6: [[8,2],[30,2],[52,2]],
+  7: [[8,2],[19,1],[30,2],[52,2]],
+  8: [[8,2],[19,1],[30,2],[41,1],[52,2]],
+  9: [[8,2],[23,2],[30,1],[37,2],[52,2]],
+  10: [[8,2],[16,1],[23,2],[37,2],[44,1],[52,2]]
+};
+function cardPips(rank, suit) {
+  const scale = Number(rank) >= 9 ? .63 : .75;
+  const pips = PIP_ROWS[rank].map(([y,n]) => (n === 2 ? [9,39] : [24]).map(x =>
+    `<path transform="translate(${x} ${y}) scale(${scale} ${y > 30 ? -scale : scale}) translate(-12 -12)" d="${CARD_SUITS[suit].path}"/>`
+  ).join('')).join('');
+  return `<svg class="number-pips" viewBox="0 0 48 60" aria-hidden="true">${pips}</svg>`;
+}
 function renderCard(card, small = false) {
   if (card == null) return renderHiddenCards(1);
   const value = String(card); const suit = value.slice(-1); const rank = value.slice(0, -1); const red = suit === '♥' || suit === '♦';
   const court = CARD_SUITS[suit] && ['J', 'Q', 'K'].includes(rank);
   const index = `<span class="card-rank">${esc(rank)}</span>${renderSuit(suit, 'card-mark')}`;
-  const art = court ? `<img class="card-court" src="/cards/${CARD_SUITS[suit].code}-${rank}.svg?v=${CARD_ASSET_VERSION}" alt="" decoding="async" draggable="false">` : renderSuit(suit, 'card-suit');
+  const pips = !small && PIP_ROWS[rank] ? cardPips(rank, suit) : '';
+  const art = court ? `<img class="card-court" src="/cards/${CARD_SUITS[suit].code}-${rank}.svg?v=${CARD_ASSET_VERSION}" alt="" decoding="async" draggable="false">` : renderSuit(suit, 'card-suit') + pips;
   return `<div class="pcard${small ? ' small' : ''}${red ? ' red' : ''}${court ? ' face-card' : ''}" role="img" aria-label="${esc(value)}"><span class="card-corner" aria-hidden="true">${index}</span><span class="card-art" aria-hidden="true">${art}</span>${small ? '' : `<span class="card-corner bottom" aria-hidden="true">${index}</span>`}</div>`;
 }
 // Own live hand strength; settlement already highlights the winners instead.
@@ -391,16 +431,34 @@ function renderBoard() {
   }
   const best = new Set(['showdown', 'settlement'].includes(state.phase) ? (state.winnerDetails || []).filter(w => w.reason === 'showdown').flatMap(w => w.bestCards || []) : []);
   const mine = new Set(myBestCards());
+  $('my-cards').querySelectorAll('.pcard').forEach(card=>card.classList.remove('draw-support'));
+  const owner=self();
+  const draws=!spectating && owner?.inHand && !owner.folded && ['flop','turn'].includes(state.phase) && !state.dealing ? owner.myDrawDetails || [] : [];
+  const drawIndex=draws.length ? state.board.length : -1;
+  const distinctOuts=new Set(draws.flatMap(draw=>draw.outs || [])).size;
   boardSlots.forEach((slot, index) => {
     const card = state.board[index];
     slot.className = `card-slot${card ? ' filled' : ''}${card && best.has(card) ? ' winning-card' : ''}${card && mine.has(card) ? ' my-best' : ''}`;
-    patchHTML(slot, card || '', card ? renderCard(card) : '<span aria-hidden="true">♠</span>');
+    const guide=index===drawIndex;
+    slot.classList.toggle('has-draw-guide',guide);
+    slot.dataset.slot=String(index+1);
+    const guidance=guide ? '<section class="draw-guide" aria-label="仅自己可见的下一张听牌提示"><div class="draw-guide-heading"><strong>下一张机会</strong><span>仅你可见</span></div>'+draws.map((draw,i)=>'<button type="button" class="draw-option" data-draw="'+i+'" title="可能牌面：'+esc((draw.outs||[]).join('、'))+'；牌型改善不代表一定获胜"><span><b>'+esc(draw.name)+'</b><small>'+number(draw.count)+' 张</small></span><em>'+esc(draw.needed)+'</em></button>').join('')+'<p class="draw-guide-note">'+number(distinctOuts)+' 张未知牌可改善 · 非胜率</p></section>' : '';
+    patchHTML(slot, card || guidance, card ? renderCard(card) : guidance || '<span aria-hidden="true">♠</span>');
+    slot.querySelectorAll('.draw-option').forEach(button=>{
+      const highlight=enabled=>{
+        const support=new Set(enabled ? draws[Number(button.dataset.draw)]?.supportCards || [] : []);
+        boardSlots.forEach((node,i)=>node.classList.toggle('draw-support',support.has(state.board[i])));
+        $('my-cards').querySelectorAll('.pcard').forEach((node,i)=>node.classList.toggle('draw-support',support.has(owner?.cards?.[i])));
+      };
+      button.onmouseenter=()=>highlight(true);button.onmouseleave=()=>highlight(false);
+      button.onfocus=()=>highlight(true);button.onblur=()=>highlight(false);
+    });
   });
 }
 function renderWinners() {
   const details = ['showdown', 'settlement'].includes(state.phase) ? state.winnerDetails || [] : [];
+  $('table-details').textContent = details.length ? '赢家与结算明细' : '下注与结算明细';
   $('winner-panel').classList.toggle('hidden', details.length === 0);
-  $('table-details').textContent=details.length?'赢家：'+details.map(w=>w.name+' +'+number(w.win)).join('、')+' · 查看明细':'下注与结算明细';
   $('winner-panel').innerHTML = details.length ? '<div class="winner-panel-heading"><span>本局结果</span><small>WINNING HANDS</small></div>' + details.map(winner => {
     const showdown = winner.reason === 'showdown';
     const pools = showdown && winner.poolNames?.length ? `<div class="winner-pools">${winner.poolNames.map(esc).join(' · ')}</div>` : '';
@@ -434,7 +492,9 @@ function render() {
     if (!node) {
       const el = document.createElement('div'); const info = document.createElement('div'); const cards = document.createElement('div');
       const turnClock = document.createElement('div'); turnClock.className = 'seat-turn-clock hidden';
+      const betTarget = document.createElement('span'); betTarget.className = 'seat-bet-target'; betTarget.setAttribute('aria-hidden','true');
       el.appendChild(turnClock); el.appendChild(info); el.appendChild(cards); table.appendChild(el);
+      el.appendChild(betTarget);
       node = { el, info, cards, turnClock }; seatNodes.set(player.seat, node);
     }
     const { el, info, cards } = node;
@@ -490,7 +550,7 @@ function render() {
   $('my-hand-label').textContent = bestDesc ? bestDesc.split(' · ')[0] : '我的手牌';
   $('my-hand-label').setAttribute('title', bestDesc);
   const draws=!spectating && !me?.folded && ['flop','turn'].includes(s.phase) ? me?.myDraws || [] : [];
-  $('my-draw-hint').textContent=draws.length ? '差一张'+draws.join(' / ') : '';
+  $('my-draw-hint').textContent=draws.length ? '听 '+draws.join(' / ') : '';
   $('my-draw-hint').title='下一张公牌可能改善的牌型，不代表保证获胜';
   $('my-hand').classList.toggle('has-made-hand', Boolean(bestDesc));
   $('my-hand').classList.toggle('can-show-cards', Boolean(me?.canShowCards));
@@ -510,7 +570,7 @@ function render() {
   });
   $('score-date').textContent = s.scoreDate || beijingDate();
   $('daily-scores').innerHTML = s.players.filter(p => !p.empty).map(p => `<div class="daily-row"><span>${esc(p.name)}${p.isYou ? '<small>我</small>' : ''}</span><b class="${(p.daily?.net || 0) >= 0 ? 'up' : 'down'}">${signed(p.daily?.net || 0)}</b></div>`).join('') || '<p class="score-note">好友入座后显示成绩。</p>';
-  $('spectator-count').textContent = s.spectators?.length ? `${s.spectators.length} 位观战` : '实时记录'; renderBetDetails(); renderActions(); updateCountdowns();
+  $('spectator-count').textContent = s.spectators?.length ? `${s.spectators.length} 位观战` : '实时记录'; renderBetDetails(); renderActions(); updateCountdowns(); window.PokerDesktop?.update(s, me, spectating);
 }
 function renderActions() {
   if (!state) return;
@@ -583,6 +643,10 @@ function updateCountdowns() {
   updateTournamentClock();
   const actor = ['preflop', 'flop', 'turn', 'river'].includes(s.phase) && s.actionEndsAt ? s.players.find(p => !p.empty && p.seat === s.toAct) : null;
   const seconds = actor ? secondsUntil(s.actionEndsAt) : 0;
+  if (actor) {
+    const timeLeft = Math.max(0, s.actionEndsAt - Date.now() - serverOffset);
+    $('game-page').style.setProperty('--turn-left', Math.min(1, timeLeft / s.actionTimeoutMs));
+  }
   const timeoutAction = actor?.bet < s.currentBet ? '超时弃牌' : '超时过牌';
   const clockHTML = `<b>${seconds}</b><small>${timeoutAction}</small>`;
   for (const [seat, node] of seatNodes) {
@@ -611,7 +675,10 @@ function updateCountdowns() {
 setInterval(updateCountdowns, 250);
 $('a-amount').addEventListener('input', updateBetLabel);
 function updateBetLabel() {
-  const value = Number($('a-amount').value);
+  const slider = $('a-amount');
+  const value = Number(slider.value);
+  const range = slider.max - slider.min;
+  slider.style.setProperty('--raised', (range > 0 ? (value - slider.min) / range * 100 : 0) + '%');
   $('a-amt-label').textContent = '至 '+number(value)+' · 投入 '+number(Math.max(0,value-(self()?.bet || 0)));
 }
 function quickBetAmount(fraction) {
@@ -677,7 +744,7 @@ $('a-fold').onclick = () => {
   // Folding when a free check is available is almost always a misclick.
   const free = state && self() && state.currentBet <= self().bet;
   if (free && !$('a-fold').classList.contains('armed')) {
-    $('a-fold').classList.add('armed'); $('a-fold').textContent = '可免费过牌 · 再点弃牌';
+    $('a-fold').classList.add('armed'); $('a-fold').textContent = '可免费过牌\n确认弃牌';
     clearTimeout(foldArmTimer); foldArmTimer = setTimeout(disarmFold, 2500); return;
   }
   disarmFold(); act('fold');
@@ -797,7 +864,7 @@ function renderTournament() {
   $('h-mode').classList.toggle('mode-active', Boolean(t || vote));
   if (state?.room) { $('h-mode').classList.toggle('hidden', state.room === 'normal'); $('h-mode').textContent = state.room === 'cash' ? '借分' : '名次'; $('h-mode').setAttribute('aria-label', $('h-mode').textContent); }
   $('tournament-strip').classList.toggle('hidden', !t);
-  $('spec-banner').textContent = t ? '本场锦标赛只可观战；退出比赛模式后可参与日常牌局。' : '你正在观战，本局结束后自动入座。';
+  $('spec-banner').textContent = t ? '锦标赛已开始，本场只可观战' : '观战中，本局结束后自动入座';
   $('mode-vote-panel').classList.toggle('hidden', !vote);
   $('mode-title').textContent = vote ? (vote.target === 'tournament' ? '进入锦标赛？' : '退出锦标赛？') : '比赛名次与记录';
   if (vote) {
@@ -811,7 +878,7 @@ function renderTournament() {
       acknowledgedEntryVote = vote.id; closeMode();
     }
   } else if (seenModeVote) { seenModeVote = null; closeMode(); }
-  patchHTML($('mode-ranks'), t ? tournamentRanks(t) : '<p class="score-note">当前为日常模式。右上角「锦标赛」可发起全员投票。</p>');
+  patchHTML($('mode-ranks'), t ? tournamentRanks(t) : '<p class="score-note">当前没有进行中的比赛。可在大厅进入锦标赛。</p>');
   const finished = Boolean(state?.room === 'tournament' && t && t.status !== 'running');
   $('tournament-finish').classList.toggle('hidden', !finished); $('mode-finish-confirm').classList.toggle('hidden', !finished);
   if (finished) { const mine = t.players.find(p => p.name === myName); $('finish-summary').textContent = mine?.rank ? `比赛结束 · 你是第 ${mine.rank} 名` : '比赛结束 · 查看最终名次'; }
@@ -850,7 +917,11 @@ function renderHall(rooms) {
   if (!rooms.length) return;
   for (const room of rooms) {
     const label = room.phase === 'waiting' ? '等待开局' : room.phase === 'settlement' ? '结算中' : '正在打牌';
-    $('room-' + room.id + '-status').textContent = room.count + ' 人 · ' + label + (room.names.length ? ' · ' + room.names.join('、') : ' · 虚位以待');
+    const status = $('room-' + room.id + '-status');
+    status.classList.toggle('occupied', room.count > 0);
+    status.textContent = room.count + ' 人 · ' + label;
+    status.title = room.names.join('、');
+    $('room-' + room.id + '-players').textContent = room.names.join('、');
     if (room.id === 'tournament') $('enter-tournament').textContent = room.tournamentStatus ? '观战锦标赛' : '进入锦标赛';
     $('enter-' + room.id).disabled = !connected();
   }
@@ -864,7 +935,9 @@ function enterHall(message) {
   spectating = false; animationBaseline = true; audioBaseline = true; scrollHandNo = null; scrolledResultKey = null; lastPersonalTurn = null; seenModeVote = null;
   $('gate').classList.add('hidden'); $('app').classList.add('hidden'); $('hall').classList.remove('hidden');
   for (const id of ['hist-overlay','mode-overlay','cash-overlay']) $(id).classList.add('hidden');
-  $('hall-player').textContent = myName + '，欢迎回来'; $('hall-connection').textContent = '已连接'; $('log').innerHTML = '';
+  $('hall-portrait').className = 'portrait avatar-' + NAMES.indexOf(myName);
+  $('hall-player').textContent = myName;
+  $('log').innerHTML = '';
   $('h-leave').classList.remove('armed'); setMobilePage(0); setInfoPanel(false); setConnection('已连接','online'); renderHall(message.rooms || []);
 }
 for (const room of ['normal','tournament','cash']) $('enter-' + room).onclick = () => { if (send({ type:'enter-room',room })) $('enter-' + room).disabled = true; };
@@ -917,7 +990,10 @@ if (typeof ResizeObserver !== 'undefined') {
     table.style.width=width+'px';table.style.transform='none';
   };
   window.fitPokerTable = fit;
-  new ResizeObserver(fit).observe(wrap);
+  new ResizeObserver(() => {
+    fit();
+    window.PokerChat?.placeBubbles();
+  }).observe(wrap);
   fit();
   $('table-details').onclick=()=>{$('result-detail-copy').innerHTML=$('winner-panel').classList.contains('hidden')?'':$('winner-panel').innerHTML;$('bet-details').open=true;$('table-detail-dialog').showModal();};
   $('table-detail-close').onclick=()=>$('table-detail-dialog').close();

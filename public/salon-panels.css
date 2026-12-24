@@ -1,0 +1,402 @@
+/* Salon records, dialogs and aquarium. No rules here size the live table. */
+:is(.overlay, dialog, #table-info, #aquarium) {
+  --gold: #edc477;
+  --gold-bright: #ffe6ad;
+  --text: #fff8e8;
+  --muted: #a6bec9;
+  --line: #94b8c327;
+  --red: #ff9a90;
+  --serif: Georgia, "Songti SC", "STSong", SimSun, serif;
+  --panel-pad: clamp(14px, 3vw, 28px);
+  --panel-trim: #e5bf755e;
+  --rose: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23edc477'%3E%3Ccircle cx='50' cy='50' r='38' stroke-width='2'/%3E%3Ccircle cx='50' cy='50' r='33' stroke-dasharray='1 5.48' stroke-width='4'/%3E%3Ccircle cx='50' cy='50' r='27'/%3E%3Cpath d='M50 0L57 43L100 50L57 57L50 100L43 57L0 50L43 43Z' fill='%230a222e'/%3E%3Cpath d='M50 0V50L43 43ZM100 50H50L57 43ZM50 100V50L57 57ZM0 50H50L43 57Z' fill='%23edc477'/%3E%3Ccircle cx='50' cy='50' r='5' fill='%230a222e'/%3E%3C/svg%3E");
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: thin;
+  scrollbar-color: #52737e transparent;
+}
+.overlay, dialog::backdrop {
+  background: #010b14ca;
+  backdrop-filter: blur(7px);
+}
+.overlay .hist-card, dialog:is(.aq-details, .fairness-dialog, .allin-dialog), #app #table-info {
+  border: 1px solid var(--panel-trim);
+  border-top-color: #f3d798cd;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 5% 0%, #12615954, transparent 54%),
+    linear-gradient(152deg, #102a39, #071520 68%);
+  box-shadow: inset 0 0 0 4px #00111e55, inset 0 0 0 5px #dfbb751e, 0 26px 80px #000a;
+  color: var(--text);
+}
+.overlay .hist-card, dialog:is(.aq-details, .fairness-dialog, .allin-dialog) {
+  padding: var(--panel-pad);
+  overscroll-behavior: contain;
+}
+.overlay .hist-card { max-height: min(100%, 910px); min-width: 0; }
+.overlay, .hist-content, .mode-scroll { overscroll-behavior: contain; }
+.hist-content, .mode-scroll { scrollbar-width: thin; scrollbar-color: #52737e transparent; }
+.hist-content { margin-top: 12px; }
+.mode-scroll { padding: 0 2px 4px; }
+.hist-heading, .aq-details header, #table-info .desktop-info-heading {
+  margin-bottom: 16px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--panel-trim);
+}
+.hist-heading .eyebrow, .aq-header .eyebrow, #result-detail-copy .winner-panel-heading { display: none; }
+.hist-heading h2, dialog h2, #table-info .desktop-info-heading strong, .aq-header h1 {
+  font-family: var(--serif);
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .045em;
+  margin: 0;
+  color: var(--gold-bright);
+}
+.hist-heading h2::before, .aq-details h2::before, #table-info .desktop-info-heading strong::before,
+.aq-header h1::before {
+  content: "";
+  background: var(--rose) center/contain no-repeat;
+  display: inline-block;
+  width: 1.22em;
+  height: 1.22em;
+  vertical-align: -.24em;
+  margin-right: .38em;
+}
+:is(.overlay, dialog, #table-info, #aquarium) .btn {
+  padding: 9px 16px;
+  min-height: 42px;
+  border: 1px solid #85a9b34a;
+  border-radius: 8px;
+  color: #dfedef;
+  background: linear-gradient(#ffffff0e, #ffffff04), #112a36;
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 600;
+  transition: border-color .18s, filter .18s, transform .16s;
+}
+:is(.overlay, dialog, #aquarium) .btn.primary {
+  color: #312513;
+  background: linear-gradient(#ffdfa0, #dbad5d);
+  border-color: #ffdb97;
+  box-shadow: inset 0 1px #fff1c9, 0 4px 12px #0003;
+}
+:is(#mode-overlay, #cash-overlay, #allin-dialog) .btn.danger {
+  background: linear-gradient(#ad463d, #7c2927);
+  border-color: #dc7765;
+  color: #fff4e4;
+}
+:is(.overlay, dialog, #table-info, #aquarium) .btn:focus-visible { outline-offset: -3px; }
+:is(.overlay, dialog, #aquarium) .btn.primary:focus-visible { outline-color: #37260d; }
+@media (hover:hover) {
+  :is(.overlay, dialog, #table-info, #aquarium) .btn:hover:enabled { filter: brightness(1.15); border-color: var(--gold); }
+  :is(.overlay, dialog) summary:hover { color: #fff0c7; }
+}
+:is(.overlay, dialog, #table-info, #aquarium) .btn:active:enabled { filter: brightness(.9); transform: scale(.98); }
+:is(.overlay, dialog, #table-info) :is(.score-note, .bet-note, .aq-rules, .empty-tip) {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.mode-scroll > .score-note:first-of-type { margin-top: 0; }
+:is(#hist-overlay, #table-detail-dialog, #cash-overlay) :is(select,input) {
+  min-height: 44px;
+  border: 1px solid #8bb5be55;
+  border-radius: 7px;
+  background: #031522;
+  color: var(--text);
+  padding: 6px 10px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+:is(#hist-overlay, #table-detail-dialog, #cash-overlay) :is(select,input):focus { border-color: var(--gold); outline-offset: -1px; }
+:is(.overlay, dialog) label { color: #c9dadf; font-size: 14px; }
+:is(.overlay, dialog) summary { color: var(--gold-bright); font-size: 14px; }
+:is(.overlay, dialog) summary::marker { color: var(--gold); }
+
+/* Keep net totals aligned, with the active date and filter always in reach. */
+#hist-overlay .hist-card { width: min(100%, 830px); }
+#hist-note { margin-top: 8px; }
+.score-summary { display: block; }
+.score-person {
+  padding: 10px 8px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  align-items: center;
+  gap: 20px;
+}
+.score-person-top { font-size: 15px; align-items: center; }
+.score-person-top > b, #table-info .daily-row b { font: 700 19px/1.25 system-ui,sans-serif; }
+.score-person-meta, .score-rebuy { color: var(--muted); font-size: 12px; line-height: 1.5; margin-top: 0; }
+.score-person-meta { flex-direction: row; flex-wrap: wrap; }
+.score-rebuy { text-align: right; }
+:is(#score-summary, #table-info) .up { color: #75e6c2 !important; }
+.detail-heading, .showdown-comparison h3 {
+  margin: 20px 0 10px;
+  font: 700 18px/1.35 var(--serif);
+  color: var(--gold-bright);
+}
+.hrec, .tournament-history, .bet-details, .hand-actions {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #04162198;
+}
+.record-top { font-size: 16px; align-items: center; }
+.record-top > time, .rebuy-record p > span, .winner-pools { color: var(--muted); font-size: 12px; }
+.hrec .result-card-label, .winner-result .result-card-label { font-size: 12px; margin: 9px 0 5px; color: var(--muted); }
+.history-board { margin-top: 4px; }
+.history-board > span { margin-left: auto; font-size: 15px; font-weight: 600; }
+.winners { color: var(--gold-bright); font-size: 14px; }
+.history-hands { border-top-color: var(--line); }
+.history-hands h4 { color: var(--muted); font-size: 12px; font-weight: 500; }
+.history-hand-row { background: #122a3755; border-color: var(--line); border-radius: 8px; gap: 6px 12px; }
+.history-hand-row.pot-winner {
+  background: linear-gradient(100deg,#74532155,#d4a5580f);
+  border-color: #caa16796;
+  box-shadow: inset 3px 0 var(--gold);
+}
+.history-hand-note { color: #d7e1e2; font-size: 13px; }
+.history-outcome strong, .winner-title > span { font: 700 23px/1.4 system-ui,sans-serif; }
+.history-stakes { color: var(--muted); }
+@media(min-width:700px) {
+  .history-hand-row { grid-template-columns: 92px 86px 1fr auto; column-gap: 18px; }
+  .history-player-name { grid-column: 1; grid-row: 1/3; }
+  .history-hole-cards { grid-column: 2; grid-row: 1/3; }
+  .history-hand-note { grid-column: 3; grid-row: 1; }
+  .history-stakes { grid-column: 3; grid-row: 2; border: 0; padding-top: 0; }
+  .history-outcome { grid-column: 4; grid-row: 1/3; }
+}
+/* Limit card changes to dimensions. Face colors stay under the deck's control. */
+:is(.history-board, .winner-board-cards, .comparison-cards, .history-hole-cards) .pcard.small {
+  width: 38px;
+  height: 53px;
+  --card-index: 12px;
+  --card-mark: 10px;
+  --card-pip: 19px;
+  --card-art-top: 16px;
+  --card-art-bottom: 4px;
+}
+.history-hole-cards { gap: 4px; }
+@media(min-width:700px) {
+  :is(.history-board, .winner-board-cards, .comparison-cards) .pcard.small {
+    width: 46px;
+    height: 64px;
+    --card-index: 14px;
+    --card-mark: 12px;
+    --card-pip: 23px;
+    --card-art-top: 19px;
+  }
+}
+#table-detail-dialog { width: min(680px,calc(100% - 24px)); }
+#table-detail-close { position: static; }
+.winner-result { border-color: var(--panel-trim); padding: 12px 0; }
+.winner-result:first-of-type { border-top: 0; }
+.winner-title b { font-size: 19px; }
+.winner-title > span { color: #87e9c8; }
+.showdown-comparison h3 { margin-top: 12px; }
+.comparison-player, .bet-action-row, .bet-street h4 { border-color: var(--line); }
+.comparison-player > div:first-child > span { color: #cee2df; font-size: 13px; }
+.bet-details { margin: 16px 0 0; }
+.bet-player-row { background: #112e3b; font-size: 13px; }
+.bet-player-row span, .bet-action-meta { font-size: 12px; color: var(--muted); }
+.bet-player-row small { font-size: 12px; }
+.bet-action-row { font-size: 14px; }
+.bet-street h4 { font-size: 14px; margin: 10px 0 2px; }
+.bet-action-top > span { color: var(--gold-bright); font-weight: 600; }
+
+/* Tournament standings and transfers */
+.tournament-result { margin: 16px 0; }
+.tournament-result h3 { color: var(--gold-bright); font-size: 16px; margin-bottom: 4px; }
+.tournament-rank { border-color: var(--line); padding-inline: 8px; }
+.tournament-rank:first-of-type {
+  background: linear-gradient(90deg,#edc4771a,transparent);
+  border-left: 2px solid var(--gold);
+  color: var(--gold-bright);
+}
+.tournament-rank:first-of-type span { color: var(--gold-bright); }
+.tournament-rank b { font: 700 18px var(--serif); }
+.tournament-rank em { font-weight: 600; min-width: 65px; text-align: right; }
+.tournament-history { padding: 0 14px; }
+#mode-load-records { margin-top: 12px; }
+.borrow-form { gap: 14px; margin: 20px 0; }
+.borrow-request strong { color: var(--gold-bright); }
+.borrow-request p { font-size: 14px; }
+
+/* Draw attention to the actual decision, leave the rest of the table calm. */
+#fairness-dialog { width: min(540px, calc(100vw - 24px)); }
+#allin-dialog {
+  width: min(412px, calc(100vw - 24px));
+  background: radial-gradient(ellipse at 50% 0%, #7436329e, transparent 75%), #101c28;
+  text-align: center;
+}
+#allin-title::before {
+  content: "♠";
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px;
+  width: 52px;
+  height: 52px;
+  background: radial-gradient(circle, #772c2c 54%, #d98d5f 56%, #742f2b 60% 64%, transparent 65%),
+    repeating-conic-gradient(#fdd897 0deg 13deg,#96403d 13deg 45deg);
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  box-shadow: 0 4px 0 #511f1e, 0 0 22px #f9854333;
+  color: #ffdd99;
+  font: 28px/1 Georgia,serif;
+}
+#allin-description { font-size: 16px; margin-top: 14px; }
+#allin-dialog .score-note { margin: 6px 0 22px; color: #efbfb4; }
+#allin-dialog .btn { min-height: 46px; }
+#fairness-dialog h2, #fairness-dialog .fairness-lead { text-align: center; }
+#fairness-dialog h2::before { content: ""; display: block; margin: 0 auto 12px; width: 56px; height: 56px; background: var(--rose) center/contain no-repeat; }
+#fairness-dialog .fairness-lead { margin: 8px 0 20px; font-weight: 500; color: #aad4cc; }
+#fairness-dialog ul { list-style: none; padding: 14px 0; border-block: 1px solid var(--panel-trim); }
+#fairness-dialog li { position: relative; padding-left: 20px; }
+#fairness-dialog li::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: .65em;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: var(--gold);
+}
+#fairness-close { margin-top: 18px; }
+
+/* Information rail on desktop and the two mobile pages. */
+#table-info .panel {
+  background: #0f2835;
+  padding: 16px;
+  border-color: var(--line);
+  border-radius: 10px;
+}
+#table-info .panel-heading { margin-bottom: 8px; color: var(--gold-bright); }
+#table-info .panel-heading h3 { font: 700 17px/1.4 var(--serif); }
+#table-info .panel-heading span { font-size: 12px; }
+#table-info .daily-row, #table-info .log div { border-color: var(--line); }
+#table-info .daily-row, #table-info .log, #table-info .info-facts { font-size: 13px; }
+#table-info .my-balance { margin: 10px 0 14px; }
+#table-info .my-balance strong { color: var(--gold); font: 600 34px/1.2 system-ui,sans-serif; }
+#table-info .my-balance span, #table-info .my-name span, #table-info .table-footer { color: var(--muted); font-size: 12px; }
+#table-info .log { color: #d4e4e7; }
+#table-info .score-note { margin-top: 8px; }
+#tournament-records { margin-top: 10px; }
+@media(min-width:961px) {
+  #app #table-info { width: clamp(320px, 25vw, 390px); }
+  #table-info .desktop-info-heading { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 0; padding: 12px 16px; background: #102a39; }
+  #app #table-info .desktop-info-heading strong { font-size: 20px; }
+}
+
+/* The aquarium scene keeps its own lighting. The frame shows control state. */
+#aquarium { background: radial-gradient(ellipse at 30% 5%,#123c49,transparent 65%), #071520; max-width: none; max-height: 100dvh; }
+#aquarium .aq-header h1 { margin-bottom: 4px; }
+#aquarium .aq-toolbar { font-size: 13px; }
+#aquarium .aq-scene {
+  border-radius: clamp(14px, 2vw, 26px);
+  border: 2px solid #a7d2ce8c;
+  box-shadow: 0 0 0 2px #04171d, 0 0 0 3px #e3c38047, 0 12px 30px #0004;
+  transition: border-color .25s, box-shadow .25s;
+}
+#aquarium .aq-scene.is-controlled {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 2px #061321, 0 0 0 3px #f1ce87, 0 0 24px #e7b45560;
+}
+#aquarium .aq-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 28px #02132165, inset 0 1px 2px #fff2c872;
+  background: linear-gradient(120deg,#ecffff12 0%,transparent 22%);
+}
+#aquarium .aq-watermark { text-shadow: 0 1px 4px #071520b0; color: #f4faffc9; }
+#aquarium .aq-footer { padding-top: 8px; }
+#aq-connection { color: #aeead8; }
+#aq-count { color: var(--gold-bright); font-family: Georgia, serif; }
+#aq-owner { padding-left: 3px; }
+#aq-hint { color: #b7d2d7; }
+#aquarium #aq-control[aria-pressed="true"] { background: #086358; color: white; border-color: #83ddca; box-shadow: none; }
+.aq-details header {
+  position: sticky;
+  z-index: 2;
+  top: calc(-1 * var(--panel-pad));
+  margin: calc(-1 * var(--panel-pad)) calc(-1 * var(--panel-pad)) 0;
+  padding: 14px var(--panel-pad);
+  background: #10303c;
+}
+#aq-details .aq-fish-row { border-color: var(--line); }
+#aq-details .aq-fish-row p { font-size: 14px; }
+#aq-details .aq-fish-row small { font-size: 12px; color: var(--muted); }
+#aq-details .aq-xp { color: var(--gold-bright); }
+#aq-details progress { height: 7px; border-radius: 8px; overflow: hidden; border: 0; appearance: none; background: #06101a; }
+#aq-details progress::-webkit-progress-bar { background: #06101a; }
+#aq-details progress::-webkit-progress-value { background: linear-gradient(90deg,#1fa98c,#9ee6cf); border-radius: 8px; }
+#aq-details progress::-moz-progress-bar { background: #64d7b8; border-radius: 8px; }
+@media(min-width:760px) and (min-height:501px) {
+  #aquarium .aq-header > div { display: flex; align-items: center; gap: 18px; }
+  #aquarium .aq-header h1 { margin-bottom: 0; }
+  #aquarium #aq-owner { padding-left: 18px; border-left: 1px solid var(--panel-trim); font-size: 14px; }
+  #aquarium .aq-footer { display: grid; align-items: center; grid-template-columns: auto 1fr auto auto; gap: 20px; }
+  #aquarium .aq-actions { display: contents; }
+  #aquarium .aq-actions > div { grid-column: 1; }
+  #aquarium #aq-hint { grid-column: 2; grid-row: 1; margin: 0; font-size: 14px; }
+  #aquarium .aq-actions .btn { min-width: 128px; min-height: 46px; font-size: 15px; }
+}
+
+@media(max-width:699px) {
+  .score-person { grid-template-columns: 1fr auto; gap: 3px 8px; padding: 8px 2px; }
+  .score-person-top { grid-column: 1/-1; }
+  .score-person-meta { justify-content: start; gap: 2px 14px; }
+  .score-person-meta, .score-rebuy { font-size: 11px; }
+  #hist-overlay .history-filters { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); }
+  #hist-overlay .history-filters label { align-items: stretch; flex-direction: column; gap: 3px; font-size: 12px; }
+  #hist-overlay .history-filters select { width: 100%; font-size: 14px; padding-inline: 5px; }
+  .hist-heading h2, .aq-details h2 { font-size: clamp(16px, 4.85vw, 20px); }
+  :is(.overlay, dialog, #aquarium) .btn { padding-inline: 11px; font-size: 13px; min-height: 44px; }
+  .hist-heading { padding-bottom: 10px; margin-bottom: 10px; }
+  .hist-heading .btn, #aq-details-close { flex: none; }
+  .overlay .score-note, #hist-note, #table-detail-dialog .bet-note { font-size: 12px; }
+  .hrec { padding: 12px 9px; }
+  .history-board > span { font-size: 13px; }
+  .history-hole-cards .pcard.small { width: 36px; height: 50px; }
+  #aquarium .aq-toolbar { font-size: 11px; }
+}
+@media(max-width:360px) {
+  #aquarium .aq-actions .btn { padding-inline: 9px; font-size: 12px; }
+  .score-person { padding: 7px 1px; gap: 3px 4px; }
+  .score-person-meta { gap: 2px 6px; }
+  .score-rebuy { align-self: end; }
+  #hist-overlay .history-filters select { padding-inline: 1px; font-size: 13px; }
+  .mode-scroll .tournament-history { padding-inline: 7px; }
+  .tournament-rank { padding-inline: 4px; }
+}
+@media(max-height:500px) {
+  :is(.overlay, dialog) { --panel-pad: 12px; }
+  #allin-title::before { width: 40px; height: 40px; font-size: 23px; margin-bottom: 8px; }
+  #allin-dialog .score-note { margin-bottom: 12px; }
+  .hist-heading { margin-bottom: 7px; padding-bottom: 7px; }
+  .aq-details header { padding-block: 7px; }
+  .hist-heading h2 { font-size: 18px; }
+  #hist-overlay .history-filters label { flex-direction: row; align-items: center; }
+  .hist-content { margin-top: 6px; }
+  #aquarium .aq-footer { padding-top: 0; }
+  #aquarium :is(.aq-header, .aq-actions) .btn { min-height: 36px; padding-block: 6px; }
+  #aquarium .aq-header h1 { font-size: 18px; margin-bottom: 0; }
+  #aquarium .aq-toolbar { font-size: 11px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .overlay:not(.hidden) .hist-card, dialog[open] { animation: salonOpen .22s ease-out; }
+  #app.info-open #table-info { animation: salonSlide .22s ease-out; }
+  @keyframes salonOpen { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+  @keyframes salonSlide { from { opacity: 0; transform: translateX(22px); } }
+}
+@media(prefers-reduced-motion:reduce) {
+  :is(.overlay, dialog, #table-info, #aquarium) .btn, #aquarium .aq-scene { transition: none; }
+}

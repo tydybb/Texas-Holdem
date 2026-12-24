@@ -124,3 +124,30 @@ test('draw hints omit ordinary pairing and two-pair possibilities',()=>{
  assert.deepEqual(nextCardHints(cards('8s Js 2h 5d Ac')),[]);
  assert.ok(nextCardHints(cards('8s Js 2h 5d Ac 9h')).every(h=>!['一对','两对','三条'].includes(h)));
 });
+
+test('personal draws list all categories, exact outs, wheel and double-ended ranks',()=>{
+ const {nextCardDraws}=require('../engine');
+ const draws=nextCardDraws(cards('8s 9s'),cards('Ts Js 2h'));
+ assert.deepEqual(draws.map(d=>d.name),['同花顺','同花','顺子']);
+ assert.equal(draws[0].count,2);assert.deepEqual(draws[0].outs.map(c=>c.slice(0,-1)),['7','Q']);
+ assert.equal(draws[1].count,9);assert.equal(draws[1].needed,'任意♠');
+ assert.equal(draws[2].count,8);assert.equal(draws[2].needed,'7 / Q');
+ const wheel=nextCardDraws(cards('As 2h'),cards('3d 4c Ks')).find(d=>d.name==='顺子');
+ assert.equal(wheel.count,4);assert.equal(wheel.needed,'5');
+ assert.equal(new Set(draws.flatMap(d=>d.outs)).size,15,'overlapping categories must not double count outs');
+});
+test('draws omit shared-board upgrades, ordinary pairing, runner-runner and river',()=>{
+ const {nextCardDraws}=require('../engine');
+ assert.deepEqual(nextCardDraws(cards('2s 3h'),cards('8s 9d Th Jc')),[]);
+ assert.ok(!nextCardDraws(cards('As 2h'),cards('9s 9h 9d 3c')).some(d=>d.name==='四条'),'quad board with personal kicker is not a personal improvement');
+ assert.deepEqual(nextCardDraws(cards('As Ks'),cards('9s 3d 2c')),[]);
+ assert.deepEqual(nextCardDraws(cards('8s Js'),cards('2h 5d Ac')),[]);
+ assert.deepEqual(nextCardDraws(cards('As Ks'),cards('9s 2s 3d 4c 5h')),[]);
+});
+test('draws can include full house and quads, never expose known cards as outs',()=>{
+ const {nextCardDraws}=require('../engine');const hole=cards('As Ah'),board=cards('Ad Kc 2s');
+ const draws=nextCardDraws(hole,board);
+ assert.deepEqual(draws.map(d=>d.name),['四条','葫芦']);
+ assert.equal(draws[0].count,1);assert.equal(draws[1].count,6);
+ assert.ok(draws.every(d=>d.outs.every(c=>![...hole,...board].map(cardStr).includes(c))));
+});

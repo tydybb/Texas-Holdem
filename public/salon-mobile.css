@@ -1,0 +1,178 @@
+/* Mobile seats share two rows. The second row is the landing strip for
+   cards and chip flights, even when the local hand lives in the dock. */
+@media (max-width:960px) {
+  #app {container:phone / size}
+  #app .table-wrap {container:felt / size}
+  #app .table-outer .seat:not(.empty-seat) {
+    --bet-width:48px;
+    display:grid;grid-template-columns:minmax(0,1fr) var(--bet-width);
+    align-items:center;justify-items:center;gap:3px;
+    padding:10px 0 0;max-width:165px;
+  }
+  #app .seat .seat-info {grid-row:1;grid-column:1/-1;min-width:0}
+  #app .seat .seat-cards {grid-row:2;grid-column:1;gap:2px}
+  #app .seat .seat-bet-target {
+    display:block;grid-row:2;grid-column:2;width:var(--bet-width);height:18px;pointer-events:none;
+  }
+  #app .seat .seat-cards.hidden + .seat-bet-target {grid-column:1/-1}
+  #app .empty-seat .seat-bet-target {display:none}
+  #app .table-outer .table-bet-stack {
+    display:flex;align-items:center;justify-content:center;
+    padding:1px 2px;font-size:9.5px;line-height:15px;min-width:32px;
+    font-variant-numeric:tabular-nums;
+  }
+  #app .table-outer .table-bet-stack::before {flex:none;width:10px;height:7px;margin:-3px 2px 0 0}
+  #app .table-outer .seat .badges {left:22px;right:auto;top:-15px;gap:1px;z-index:2}
+  #app .table-outer .badge {padding:0 1px;height:14px;line-height:1}
+  #app .table-outer .seat-turn-clock {
+    top:-7px;right:3px;height:18px;min-width:27px;padding:0 3px;
+  }
+  #app .table-outer .seat-turn-clock b {font-size:15px;line-height:1}
+  #app .table-outer .seat.active .seat-meta {flex-wrap:nowrap;padding:0}
+  #app .table-outer .seat .seat-status {padding:0;word-break:keep-all;text-wrap:balance}
+  #app .table-outer.cash-table .seat-action {font-size:clamp(9px,2.35vw,10px);overflow-wrap:normal}
+  #app .dense-table .seat .seat-info {padding:2px 3px}
+  #app .dense-table .seat .name {padding:0}
+  #app .dense-table .seat .seat-cards .pcard {width:21px;height:28px}
+  #app .table-outer.dense-table .seat:not(.empty-seat) {gap:2px}
+  #app .table-outer.dense-table .seat .badges {left:3px}
+
+  /* Mobile draw hints stay beside the private cards. Keep five board slots. */
+  #app .board .has-draw-guide~.card-slot:not(.filled) {visibility:visible}
+  #app .board .has-draw-guide::before {content:"♠";font-size:20px;opacity:.3}
+  @container felt (min-height:410px) {
+    #app .table-outer .seat {margin-block:7px}
+    #app .table-outer .seat .seat-avatar {width:25px;height:25px;flex-basis:25px}
+    #app .board :is(.pcard,.card-slot) {
+      width:clamp(42px,12cqw,52px);height:clamp(58px,16.5cqw,72px);
+      --card-index:15px;--card-mark:11px;--card-art-top:17px;--card-art-bottom:14px;
+    }
+    #app .table-outer .pot strong {font-size:22px}
+    #app .table-outer .table-countdown {font-size:12px}
+  }
+
+  /* An inline pot keeps all five board cards clear of the top and bottom
+     seats when the browser bars leave a short playing surface. */
+  @container felt (max-height:245px) {
+    #app .table-outer .board-wrap {
+      display:grid;grid-template-columns:auto minmax(0,125px);
+      grid-template-rows:23px 15px;column-gap:6px;row-gap:0;justify-content:center;justify-items:center;
+    }
+    #app .board-wrap .board {grid-column:1;grid-row:1/-1}
+    #app .board-wrap .pot-wrap {grid-column:2;grid-row:1;min-height:18px}
+    #app .board-wrap #table-countdown {grid-column:2;grid-row:2;letter-spacing:0}
+    #app .board-wrap #pot-chips {display:none}
+    #app .board-wrap .pot strong {font-size:15px}
+  }
+  @container felt (max-width:340px) {
+    #app .seat .seat-cards .pcard {width:21px;height:28px}
+    #app .table-outer .seat:not(.empty-seat) {gap:2px}
+    #app .seat .seat-info {padding-inline:3px}
+  }
+  /* Accommodate a second line of six-digit bet totals just above each
+     change in board geometry, without changing the felt dimensions. */
+  @container felt (min-height:330px) and (max-height:365px) {
+    #app .seat .seat-info {padding-block:2px}
+    #app .seat .seat-meta {gap:0}
+    #app .seat .seat-cards .pcard {width:20px;height:27px}
+  }
+  @container felt (max-height:218px) or ((min-height:245px) and (max-height:264px)) {
+    #app .table-outer .seat .seat-cards .pcard {width:18px;height:24px}
+    #app .dense-table .seat .seat-info {padding-block:1px}
+    #app .dense-table .seat .seat-status {margin-top:0;line-height:9px}
+    #app :is(.seat-0,.seat-1,.seat-5) {margin-bottom:-4px}
+  }
+
+  /* The header already opens rankings. Use the title slot for the blind
+     level instead of covering the hand in the landscape side dock. */
+  #app #tournament-strip {
+    left:0;right:auto;width:max-content;height:22px;min-height:22px;padding:0 3px;
+  }
+  #app #tournament-strip>div {flex-flow:row nowrap;gap:7px}
+  #app #tournament-strip :is(strong,span) {font-size:10px;line-height:12px}
+  #app #tournament-ranking {display:none}
+  #app #tournament-strip:not(.hidden)+#game-scroll h2 {visibility:hidden}
+
+  /* A busted player can rebuy and confirm the next hand simultaneously. */
+  #app #player-dock.has-rebuy #rebuy-bar,
+  #app #player-dock.has-rebuy #next-bar {
+    top:60px;left:4px;right:4px;min-height:48px;
+    flex-direction:row;justify-content:space-between;gap:4px;margin:0;padding:4px 6px;
+  }
+  #app #player-dock.has-next.has-rebuy #rebuy-bar {top:113px}
+  #app #player-dock.has-next.has-rebuy #rebuy-hint,
+  #app #player-dock.has-next.has-rebuy #next-bar span {display:block}
+  #app #player-dock.has-rebuy :is(#next-hand,#rebuy) {flex:0 0 108px;min-height:36px;padding:3px}
+  @container phone (max-width:355px) {
+    #app #player-dock #tournament-finish,
+    #app #player-dock #prepare-bar {flex-direction:column;text-align:center}
+  }
+  #app.compact-game #player-dock :is(#rebuy-bar,#next-bar,#tournament-finish,#prepare-bar) {
+    top:76px;flex-direction:column;gap:4px;align-items:stretch;text-align:center;
+  }
+  #app.compact-game #player-dock.has-next.has-rebuy #rebuy-bar {top:151px}
+  #app.compact-game #player-dock.has-rebuy :is(#next-hand,#rebuy) {flex-basis:36px;min-height:36px}
+  #app.compact-game #player-dock.has-next.has-rebuy #next-bar span {display:none}
+
+  /* Keep the navigation, hand and actions reachable in one screen. */
+  #app:not(.compact-game) .action-buttons {
+    grid-template-columns:1fr minmax(116px,1fr) 1fr;
+  }
+  #app #my-hand-label {font-size:13px;line-height:16px}
+  #app #my-draw-hint {word-break:keep-all}
+  #app .quick-bets .btn {font-size:clamp(11px,3vw,12px);padding-inline:2px}
+  @container phone (min-height:571px) {
+    #app #action-bar .quick-bets,#app #action-bar .quick-bets .btn {height:28px}
+    #app #action-bar .action-caption {height:22px}
+    #app #my-draw-hint {font-size:11px;text-wrap:balance;line-height:14px}
+  }
+  /* In landscape use the taller side dock for a larger hand and buttons. */
+  #app.compact-game {grid-template-rows:38px minmax(0,1fr)}
+  #app.compact-game .app-header {min-height:38px;display:flex;gap:8px;padding:2px 6px}
+  #app.compact-game .connection {padding-left:0}
+  #app.compact-game .header-actions {margin-left:auto}
+  #app.compact-game .workspace {padding-block:2px}
+  #app.compact-game .game-scroll {gap:1px}
+  #app.compact-game #player-dock #my-hand {height:70px}
+  #app.compact-game #my-hand .hand-caption {display:grid;gap:3px;width:100px}
+  #app.compact-game #my-hand #my-draw-hint {text-wrap:balance;word-break:keep-all;line-height:14px}
+  #app.compact-game #my-hand .my-cards .pcard {width:41px;height:57px;--card-index:14px}
+  #app.compact-game #player-dock #action-bar {
+    top:70px;bottom:6px;height:auto;padding:5px;
+    --tap-height:clamp(36px,calc(var(--viewport-height) * .14 - 8px),46px);
+  }
+  #app.compact-game #action-bar .action-caption {height:24px;margin-block:2px 4px!important}
+  #app.compact-game #action-countdown {display:flex;align-items:center;gap:4px;width:auto}
+  #app.compact-game #action-countdown b {font-size:19px}
+  #app.compact-game #action-bar :is(.quick-bets,.action-buttons) .btn {
+    min-width:0;height:var(--tap-height);padding:1px!important;
+    font-size:11px;line-height:13px;white-space:normal;word-break:keep-all;
+  }
+  #app.compact-game #action-bar .quick-bets {height:var(--tap-height);margin-block:6px}
+  #app.compact-game #action-bar .raise-group {
+    grid-template-columns:minmax(0,1fr) 70px!important;grid-template-rows:22px var(--tap-height)!important;
+  }
+  #app.compact-game #action-bar .raise-group label {font-size:11px}
+  @container phone (max-height:570px) {
+    #app:not(.compact-game) .app-header {
+      display:flex;align-items:center;justify-content:flex-end;height:38px;min-height:38px;padding:2px 4px;
+    }
+    #app:not(.compact-game) .brand,#app:not(.compact-game) .page-dots,#app:not(.compact-game) #page-position {display:none}
+    #app:not(.compact-game) .connection {padding:0;font-size:0;gap:0}
+    #app:not(.compact-game) .page-nav {
+      position:absolute;top:var(--safe-top);left:var(--safe-left);
+      height:38px;width:100px;padding:2px 4px;grid-template-columns:30px 1fr 30px;gap:1px;
+    }
+    #app:not(.compact-game) .page-caption strong {font-size:12px}
+    #app:not(.compact-game) .header-actions {gap:3px}
+    #app:not(.compact-game) .header-actions .btn {min-width:38px}
+    #app:not(.compact-game) .workspace {padding-block:1px}
+    #app:not(.compact-game) .game-scroll {gap:1px}
+    #app:not(.compact-game) .table-heading {height:22px;min-height:22px;flex-basis:22px}
+    #app:not(.compact-game) #player-dock {height:170px;min-height:170px;flex-basis:170px;margin-top:1px}
+    #app:not(.compact-game) #player-dock #my-hand {height:48px}
+    #app:not(.compact-game) .my-cards .pcard {width:32px;height:44px}
+    #app:not(.compact-game) #player-dock #action-bar {top:48px;height:119px;padding:2px 5px}
+    #app:not(.compact-game) .action-buttons .btn {height:29px;min-height:29px}
+  }
+}

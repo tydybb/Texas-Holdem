@@ -76,13 +76,46 @@
       ctx.strokeStyle='rgba(249,221,144,'+(1-eating/1000)+')';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,len*.5+eating*.025,0,Math.PI*2);ctx.stroke();
       for(let i=0;i<3;i++){ctx.strokeStyle='rgba(195,250,240,'+(1-eating/1000)+')';ctx.beginPath();ctx.arc(x+Math.sin(i*2)*9,y-eating*.04-i*5,2+i,0,Math.PI*2);ctx.stroke();}
     }
-    ctx.font='500 11px system-ui';ctx.textAlign='center';
-    const text=f.name+' · Lv.'+(f.level||1)+(f.name===me?' · 我':''),labelWidth=ctx.measureText(text).width+16;
-    // Move labels below each species' fins and keep them inside the water.
-    const labelY=Math.min(height-24,y+len*.54),labelX=Math.max(labelWidth/2+4,Math.min(width-labelWidth/2-4,x));
-    ctx.fillStyle='rgba(9,42,55,.42)';ctx.beginPath();ctx.roundRect(labelX-labelWidth/2,labelY,labelWidth,20,10);ctx.fill();
-    ctx.strokeStyle=f.name===me?'#ead69566':'#c0e9e32b';ctx.lineWidth=.7;ctx.stroke();
-    ctx.fillStyle=f.name===me?'#ffe6a3':'#e4f5ef';ctx.fillText(text,labelX,labelY+14);
+  }
+  function drawFishLabels() {
+    // Use the interpolated positions from this frame for both fish and captions.
+    const fish=renderEntries.filter(f=>renderer3d?.has(f.name,f.modelKey||'8m'));
+    const occupied=fish.map(f=>({x:f.renderX,y:f.renderY-f.renderLength*.09,
+      halfWidth:f.renderLength*.52,halfHeight:f.renderLength*.57}));
+    const shallow=height<280,large=width>=960&&height>=500;
+    const labelHeight=shallow?16:large?25:20;
+    ctx.font='600 '+(shallow?10:large?13:11)+'px system-ui';ctx.textAlign='center';
+    for(const f of fish) {
+      const mine=f.name===me,p=positions.get(f.name);
+      const text=shallow?f.name:f.name+' · Lv.'+(f.level||1)+(mine&&large?' · 我':'');
+      const labelWidth=ctx.measureText(text).width+(shallow?10:16);
+      const below=f.renderY+f.renderLength*.5+3;
+      const above=f.renderY-f.renderLength*.68-labelHeight-3;
+      // Try the closest spot first. Stack above or below a neighbour when
+      // both sides are occupied, keeping the last direction on equal scores.
+      let x,top,lowest=Infinity;
+      for(const upwards of [!!p.labelAbove,!p.labelAbove]){
+        for(const [dx,dy] of [[0,0],[-.5,0],[.5,0],[0,1],[-1,0],[1,0],[-.5,1],[.5,1],[-1.5,0],[1.5,0]]){
+          const y=upwards?above-dy*(labelHeight+3):below+dy*(labelHeight+3);
+          const center=Math.max(labelWidth/2+4,Math.min(width-labelWidth/2-4,f.renderX+dx*labelWidth));
+          const candidate=Math.min(height-labelHeight-4,Math.max(4,y));
+          const score=occupied.reduce((area,o,i)=>area+(i>=fish.length?4:1)*
+            Math.max(0,labelWidth/2+o.halfWidth+2-Math.abs(center-o.x))*
+            Math.max(0,labelHeight/2+o.halfHeight+2-Math.abs(candidate+labelHeight/2-o.y)),(dy+Math.abs(dx))*50);
+          if(score<lowest){lowest=score;x=center;top=candidate;p.labelAbove=upwards;}
+          if(!score)break;
+        }
+        if(!lowest)break;
+      }
+      occupied.push({x,y:top+labelHeight/2,halfWidth:labelWidth/2,halfHeight:labelHeight/2});
+      if(Math.abs(x-f.renderX)>8||Math.min(Math.abs(top-above),Math.abs(top-below))>8){
+        ctx.strokeStyle=mine?'#edc477b3':'#c0e9e376';ctx.lineWidth=1;ctx.beginPath();
+        ctx.moveTo(f.renderX,f.renderY);ctx.lineTo(x,top+labelHeight/2);ctx.stroke();
+      }
+      ctx.fillStyle=mine?'#071520ca':'#07152094';ctx.beginPath();ctx.roundRect(x-labelWidth/2,top,labelWidth,labelHeight,labelHeight/2);ctx.fill();
+      ctx.strokeStyle=mine?'#edc477cc':'#c0e9e338';ctx.lineWidth=1;ctx.stroke();
+      ctx.fillStyle=mine?'#ffe6ad':'#ebf6f6';ctx.fillText(text,x,top+Math.round(labelHeight*.7));
+    }
   }
   function draw(t) {
     if (!active || document.hidden) {frame=0;return;}
@@ -100,7 +133,9 @@
         ctx.strokeStyle='rgba(251,218,128,.3)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,12+Math.sin(t/220)*3,0,Math.PI*2);ctx.stroke();
         for(let i=0;i<3;i++)ellipse(x+(i-1)*5,y+Math.sin(t/180+i)*2,2.6,3.2,'#ffe0a1');
       }
-      state.fish.forEach((f,index)=>drawFish(f,t,dt,index));renderer3d?.draw(renderEntries,dt/1000);
+      state.fish.forEach((f,index)=>drawFish(f,t,dt,index));
+      drawFishLabels();
+      renderer3d?.draw(renderEntries,dt/1000);
     }
     frame=requestAnimationFrame(draw);
   }

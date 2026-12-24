@@ -202,3 +202,8 @@ test('a closed audio device is recreated only by a new gesture', async () => {
   assert.equal(b.contexts.length, 2);
   assert.equal(b.audio.play('deal'), true);
 });
+
+test('all-in emphasis sound observes the same unlock and mute rules',async()=>{
+ const b=audioBrowser();assert.equal(b.audio.play('allin'),false);await b.audio.unlock();
+ assert.equal(b.audio.play('allin'),true);b.audio.toggle();assert.equal(b.audio.play('allin'),false);
+});

@@ -400,6 +400,7 @@ function controlledBetting({ current = 60, minimum = 40, actors }) {
       applyAction(seatPlayer(actorSeat), action, amount); return publicStateFor(null);
     };
     globalThis.snapshot = () => publicStateFor(null);
+    globalThis.drawFixture = (viewerSeat, community, street) => { board=community;phase=street;return publicStateFor(seatPlayer(viewerSeat)); };
     globalThis.restart = () => { startHand(); return publicStateFor(null); };
     globalThis.dealFixture = (previousDealer) => {
       phase = 'waiting'; dealerSeat = previousDealer;
@@ -419,6 +420,7 @@ function controlledBetting({ current = 60, minimum = 40, actors }) {
   const clone = value => JSON.parse(JSON.stringify(value));
   return {
     errors, participants,
+    draw: (viewerSeat,community,street) => clone(context.drawFixture(viewerSeat,community,street)),
     act: (action, amount) => clone(context.perform(action, amount)),
     state: () => clone(context.snapshot()), restart: () => clone(context.restart()),
     deal: previousDealer => clone(context.dealFixture(previousDealer)),
@@ -1238,4 +1240,17 @@ test('table chat uses authenticated names, shares history and rejects overlong o
   await b.wait(m=>m.type==='error' && /120/.test(m.msg));
   assert.equal(b.state.chat.length,1);
  });
+});
+
+
+test('detailed draws are private in actual state serialization and disappear when folded or complete',()=>{
+ const ids=text=>text.split(' ').map(c=>'23456789TJQKA'.indexOf(c[0])*4+'shdc'.indexOf(c[1]));
+ const rig=controlledBetting({actors:[{hole:ids('8s 9s')},{hole:ids('Kh Kd')}]});
+ const mine=rig.draw(0,ids('Ts Js 2h'),'flop');
+ assert.deepEqual(mine.players[0].myDrawDetails.map(d=>d.name),['同花顺','同花','顺子']);
+ assert.deepEqual(mine.players[1].myDrawDetails,[]);
+ const other=rig.draw(1,ids('Ts Js 2h'),'flop');assert.deepEqual(other.players[0].myDrawDetails,[]);assert.deepEqual(other.players[0].myDraws,[]);
+ assert.ok(rig.draw(99,ids('Ts Js 2h'),'flop').players.filter(p=>!p.empty).every(p=>p.myDrawDetails.length===0));
+ rig.participants[0].folded=true;assert.deepEqual(rig.draw(0,ids('Ts Js 2h'),'flop').players[0].myDrawDetails,[]);
+ rig.participants[0].folded=false;assert.deepEqual(rig.draw(0,ids('Ts Js 2h 3c 4d'),'river').players[0].myDrawDetails,[]);
 });

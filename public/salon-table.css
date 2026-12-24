@@ -1,0 +1,363 @@
+/* The fixed stage and action slots are sized by table-layout and desktop-table. */
+#app {
+  --club-ground:#061520;--club-surface:#0d2432;--club-soft:#b8cdd6;--club-ink:#fff4dc;
+  --club-gold:#ffdb8a;--club-mint:#75efd1;--table-gold:#ffdb8a;--table-muted:#bdd3da;--table-line:#47606e;
+  background:linear-gradient(180deg,#030f1cef,#031524bd 31%,#001219b0 54%,#041320f5 80%),url('/salon/lounge.webp') center/cover;
+}
+#app .brand-suit {width:1.45em;height:1.36em;font-size:inherit}
+#app .brand {font-family:var(--display);letter-spacing:.06em;color:#ffe3a6}
+#app .app-header {background:linear-gradient(180deg,#03111cee,#071d2abb);box-shadow:0 1px #e4bd6a45,0 3px 20px #0004}
+#app .page-nav {background:#071b2b;border-color:#e4bd6a36}
+#app .page-arrow,#app .header-actions .btn,#app #h-mode {color:#e4e9e6;background:#152e3c99;border-color:#efcf864d}
+#app .header-actions #h-leave {color:#ffdf9f;box-shadow:inset 0 0 0 1px #d3aa6055}
+#app .header-actions #h-leave.armed {background:#972f25;color:white}
+#app .table-heading h2,#app .table-heading .phase{color:#f0dfb9;text-shadow:0 2px 3px #001522}
+#app .table-tools {height:28px;flex:0 0 28px;display:flex;align-items:center;justify-content:space-between;position:relative}
+#app .table-tools .btn {
+  flex:none;display:inline-flex;align-items:center;justify-content:center;
+  min-height:28px;height:28px;gap:6px;font-size:13px;padding:0 10px;background:transparent;border:0;color:#dfca9f;
+  text-decoration:none;border-radius:6px;
+}
+#app .table-tools #table-details {flex-basis:auto;align-self:center}
+#app #quick-talk svg {width:16px;height:16px}
+#app .table-tools .btn:is(:hover,[aria-expanded="true"]) {background:#f5d49d15;color:#fff4d9}
+#app #next-waiting {position:static;min-width:0;max-height:28px;white-space:normal;line-height:13px;text-align:center;padding:1px 3px;border:0;color:#ffe5aa;font-size:13px}
+#chat-phrases {
+  position:absolute;left:0;bottom:100%;z-index:31;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(252px,100%);padding:8px;gap:5px;
+  border:1px solid #d5ae64;border-radius:12px;background:#081c2b;box-shadow:0 8px 20px #0007;
+}
+#chat-phrases button {font-size:14px;background:#163548;border:0;border-radius:6px;color:#fce6b6;padding:10px 4px}
+#chat-phrases button:hover {background:#285365}
+#quick-history {display:none}
+@media(max-width:960px){
+  #quick-history:not(:empty) {
+    display:block;grid-column:1/-1;max-height:min(115px,20dvh);overflow:auto;overscroll-behavior:contain;
+    font-size:13px;line-height:1.55;overflow-wrap:anywhere;padding:3px 6px;
+  }
+  #quick-history b {color:var(--club-gold)}
+  #chat-phrases {max-height:calc(var(--viewport-height) - 134px);overflow:auto}
+  #chat-phrases button {padding:7px 2px}
+  #app .table-tools .btn {font-size:11px;padding-inline:4px;gap:4px}
+  #app #next-waiting {font-size:10px}
+}
+
+/* Enamel rail, brass pinstripes and a continuous silk velvet print. */
+#app .table {
+  border-color:transparent;
+  background:
+    radial-gradient(ellipse closest-side,#00635b16 15%,#04202422 77%,#001a23aa 130%) padding-box,
+    url('/salon/velvet.webp') center/100% 100% no-repeat padding-box,
+    linear-gradient(116deg,#1a1210,#613825 9%,#251a1c 22%,#825334 35%,#261919 48%,#58301a 68%,#201819 85%,#6c4326 96%,#20151a) border-box;
+  box-shadow:0 0 0 1px #f6d380,0 0 0 3px #2b1912,0 0 0 4px #8b602c,0 6px 0 2px #150e0b,0 16px 22px #000a,
+    inset 0 0 0 1px #edc576,inset 0 0 0 3px #071715aa,inset 0 6px 18px #000c,inset 0 -6px 20px #05191f99;
+}
+#app .table::after {
+  opacity:1;inset:-5px;
+  background:none;border:1px solid #deae5b66;box-shadow:inset 0 1px 1px #e9c77f54,0 -2px 2px #03091066;
+}
+#app .table-inner-line {border:1px solid #dbb66475;box-shadow:0 0 0 3px #04181722,inset 0 0 0 2px #02242133}
+#app .table-sign {display:none}
+#app .felt-directions {stroke:#fff3bb;stroke-opacity:.075;stroke-width:1.08}
+#app .street-track {gap:30px}
+#app .street-track span{color:#a1b7be;text-shadow:0 1px 4px #000}
+#app .street-track span+span::before {content:"";position:absolute;left:-18px;top:44%;width:5px;height:5px;transform:rotate(45deg);background:#a7906455}
+#app .street-track .complete {color:#88d6bf}
+#app .street-track .current {color:#ffe4ac;text-shadow:0 0 12px #ffb111ad}
+#app .street-track .current::after {width:100%;height:2px;box-shadow:0 0 10px #ffd391}
+#app .street-track :is(.current,.complete)::before {background:#deb56b}
+#app .table-heading .phase {font-variant-numeric:tabular-nums}
+#app .board .card-slot:not(.filled):not(.has-draw-guide) {
+  background:#001b1e59;border:0;color:#d1edba35;
+  box-shadow:inset 0 0 0 1px #d0c38b40,inset 0 3px 8px #031d26aa,0 1px #ffffed11;
+}
+#app .board .has-draw-guide~.card-slot:not(.filled){visibility:hidden}
+#app .pcard:not(.hidden-card) {
+  background:linear-gradient(150deg,#fff,#fffdf4 42%,#eee6d5);color:#101f2c;
+}
+#app .pcard.red {color:#ba1e36}
+#app .seat-cards .pcard.hidden-card {
+  border:1px solid #ffe7b2;background:#0e2132 url('/salon/back.svg') center/100% 100% no-repeat;
+  box-shadow:0 2px 4px #020b14af,0 0 0 1px #402f13;
+}
+#app .seat-cards .hidden-card::before,#app .seat-cards .hidden-card span {opacity:0}
+#app .seat .seat-info {
+  --frame:#aa9163;
+  background:linear-gradient(150deg,#254458,#0d2130 69%);
+  box-shadow:inset 0 1px #f6ebc334,0 0 0 1px var(--frame),0 4px 10px #0008;
+  border-color:transparent;
+}
+#app .self-seat .seat-info {background:linear-gradient(140deg,#205c56,#0c3033 62%);--frame:#7ad4b8}
+#app .seat .name {color:#fff8e2}
+#app .seat .name small {color:#a2e8da}
+#app .seat .chips {color:#ffe19c;font-variant-numeric:tabular-nums}
+#app .seat .seat-status {color:#d5e5f2}
+#app .seat .seat-info.is-raise .seat-status {color:#ffd686}
+#app .seat.active .seat-info {
+  background:linear-gradient(135deg,#685631,#343321 61%,#232924);
+  box-shadow:inset 0 0 16px #ffda7326,0 0 0 2px #efba4e,0 0 18px #eab24496,0 5px 12px #0008;
+}
+#app .seat.active:not(.all-in,.winner-seat) .seat-info::after {
+  content:"";position:absolute;left:6%;bottom:0;height:3px;width:88%;border-radius:3px;
+  background:#ffdf86;box-shadow:0 0 6px #ffb444;
+  transform:scaleX(var(--turn-left,1));transform-origin:left;transition:transform .25s linear;
+}
+#app .seat.active:has(.urgent) .seat-info::after {background:#ff745a;box-shadow:0 0 6px #fc4017}
+#app .seat .seat-turn-clock b {color:#ffe599;text-shadow:0 2px 4px #0009}
+#app .seat .seat-turn-clock.urgent b,#app .action-caption #action-countdown.urgent b,#app #table-countdown.urgent {color:#ff9276}
+#app .seat .badge {
+  background:linear-gradient(#275693,#113d68);box-shadow:inset 0 0 0 1px #94bdcfad,0 1px 4px #010d18bf;
+  color:#ecfcff;line-height:1.1;font-weight:800;
+}
+#app .seat .badge-sb {background:linear-gradient(#19896e,#085045)}
+#app .seat .badge-d {background:var(--foil);color:#352112;box-shadow:inset 0 0 0 1px #fff2bf,0 1px 4px #010d18bf}
+#app .seat.all-in .seat-info {background:linear-gradient(135deg,#8f321f,#3c151c);box-shadow:0 0 0 2px #ff8551,0 0 24px #ee482882}
+#app .seat.winner-seat .seat-info {background:linear-gradient(130deg,#936c27,#4f3518 70%);box-shadow:0 0 0 2px #ffeca1,0 0 28px #ffc54cd9}
+#app .reveal-pending .winner-seat .seat-info {background:var(--club-surface);box-shadow:none}
+#app .pot {color:#e3eee7;text-shadow:0 1px 4px #001615}
+#app .pot strong {font-weight:800;color:#ffdc84;text-shadow:0 2px #603919,0 0 14px #ffc43c66}
+#app .chip-stack i,#app .table-bet-stack::before {
+  --chip:#c93b36;--chip-side:#7b1e1c;
+  background:radial-gradient(ellipse closest-side,var(--chip) 52%,#fff5d3 56% 63%,transparent 66%),
+    repeating-conic-gradient(var(--chip) 0 26deg,#fff0ce 26deg 45deg);
+  border:0;box-shadow:0 2px var(--chip-side),0 3px 2px #001118aa;
+}
+#app .chip-stack i:nth-child(2) {--chip:#2283a8;--chip-side:#104668}
+#app .chip-stack i:nth-child(3) {--chip:#eda948;--chip-side:#7f521c}
+#app .table-bet-stack {background:#001718a6;color:#fff0bc;box-shadow:inset 0 0 0 1px #ffdb8a36;text-shadow:0 1px 3px #000}
+#app .table-bet-stack::before {box-shadow:0 2px var(--chip-side),0 4px #dc5448,0 5px #852a27}
+#app .table-countdown {text-shadow:0 1px 4px #001615}
+@media(max-width:960px) {
+  #app .table::after {inset:-3px}
+  #app .table {background-size:auto,112% 100%,auto}
+  #app .seat .seat-avatar {box-shadow:0 0 0 1px #efbe6f,0 2px 6px #04090e88}
+  #app .table-tools #table-details {font-size:11px}
+  #app .seat.active:not(.all-in,.winner-seat) .seat-info::after {height:2px}
+  @container felt (max-aspect-ratio: 6/5) {
+    #app .table {background-size:auto,320% 100%,auto}
+    #app .table::before {
+      content:"";position:absolute;top:50%;left:0;transform:translateY(-50%);
+      width:100%;aspect-ratio:2.1;background:url('/salon/velvet.webp') center/100% 100%;
+      opacity:.92;mask-image:linear-gradient(transparent,#000 18% 82%,transparent);
+    }
+  }
+}
+@media(min-width:1201px) and (min-height:701px) {
+  #app .table-outer:not(.roomy-table,.dense-table) .seat .seat-avatar {width:34px;height:34px;flex-basis:34px}
+  #app .roomy-table .seat .seat-avatar {width:42px;height:42px;flex-basis:42px}
+}
+
+
+/* One control deck for the whole hand. Animation stays inside its reserved area. */
+#app {
+  --panel-glaze:linear-gradient(135deg,#183748,#0d2434 52%,#0a1d2c);
+  --panel-edge:inset 0 0 0 1px #be99594a,inset 0 2px #e6f8ef0e,0 6px 16px #0003;
+}
+#app #player-dock :is(#prepare-bar,#next-bar,#tournament-finish,#rebuy-bar),#app .table-chat {
+  background:var(--panel-glaze);box-shadow:var(--panel-edge);color:#f7e8c6;border-color:#b89a665e;
+}
+#app #player-dock :is(#prepare-bar,#next-bar,#tournament-finish,#rebuy-bar) span {color:#bcd3dc}
+#app #player-dock :is(#next-hand,#prepare-hand,#finish-confirm,#rebuy),#app #chat-form button,#app #a-raise,#app .action-buttons :is(#a-call,#a-check) {
+  background:var(--foil);box-shadow:inset 0 1px #fff3c4,0 2px #956129,0 3px 6px #0004;
+  color:#322112;border-color:#f2cf89;font-weight:750;text-shadow:0 1px #fff8da33;
+}
+#app .action-buttons .btn,#app .quick-bets .btn {font-variant-numeric:tabular-nums}
+#app .action-buttons #a-allin {
+  background:linear-gradient(145deg,#c64728,#9a241d 60%,#741b22);color:#fff5dc;text-shadow:0 1px 3px #6a100c;
+  box-shadow:inset 0 1px #ffbb88a6,inset 0 0 0 1px #ff915857,0 2px #641412,0 3px 8px #49000066;border-color:#e88259;
+}
+#app .action-buttons #a-fold {
+  background:linear-gradient(#3a566b,#223c50);box-shadow:inset 0 1px #bdd6e45e,0 2px #091924; color:#f1f8fb;border-color:#456076;
+}
+#app .action-buttons #a-fold.armed {background:#9c3925;color:white}
+#app .quick-bets .btn {background:#17424e;color:#dff7ef;box-shadow:inset 0 0 0 1px #5f989a82;border-color:transparent}
+#app .quick-bets .btn:hover:enabled {background:#225968}
+#app .quick-bets .btn.selected {box-shadow:inset 0 0 0 1px #e5be70;color:#ffe399;background:#294a4a}
+#app #action-bar #a-amount {
+  height:28px;background:linear-gradient(to right,#e7b356,#ffe29e var(--raised),#486573 var(--raised)) center/100% 6px no-repeat;
+  appearance:none;cursor:pointer;border:0;border-radius:4px;box-shadow:none;outline-offset:2px;
+}
+#app #a-amount::-webkit-slider-thumb {
+  appearance:none;background:radial-gradient(circle at 40% 30%,#fffae8,#f2c977 53%,#9a5e27 92%);
+  border:1px solid #ffe19b;box-shadow:0 2px 5px #001623aa,0 0 7px #f3cc7855;width:19px;height:19px;border-radius:50%;
+}
+#app #a-amount::-moz-range-thumb {background:#e8bd75;border:1px solid #ffe19b;width:18px;height:18px;border-radius:50%}
+#app #action-bar #a-amount:disabled {opacity:.45;cursor:default}
+#app .action-caption strong,#app #my-hand-label {color:#ffe9ae}
+#app #player-dock #action-bar::before {
+  position:absolute;content:"";height:2px;width:92%;top:1px;left:4%;background:linear-gradient(90deg,#dda55e,#ffefb3);
+  transform:scaleX(var(--turn-left,1));transform-origin:left;transition:transform .25s linear;box-shadow:0 0 10px #f4db7f8c;
+}
+#app #player-dock #action-bar:has(.urgent)::before {background:#ff7959}
+#app #dock-idle {align-items:center}
+#app #dock-idle::before {
+  content:"";width:44px;height:44px;background:url('/salon/crest.svg') center/contain no-repeat;filter:drop-shadow(0 0 10px #db974a44)
+}
+#app #dock-idle-title {display:flex;align-items:center;gap:14px;color:#ffe8b6;font-family:var(--display);letter-spacing:.04em}
+#app #dock-idle-title::before,#app #dock-idle-title::after {content:"";height:1px;width:42px;background:linear-gradient(90deg,transparent,#e6c88f)}
+#app #dock-idle-title::after {transform:rotate(180deg)}
+#app #dock-idle-text {color:#c0d5de}
+#app .draw-guide {
+  background:linear-gradient(145deg,#0a3037f7,#04202af7);
+  box-shadow:inset 0 0 0 1px #79dab68c,0 3px 12px #0419238c;
+}
+#app .draw-guide-heading strong {color:#f8e0a5}
+#app .draw-option b {color:#76ebc9}
+#app .draw-option:hover {background:#134d4c}
+#app .draw-option em {color:#fff1ce}
+#app .draw-guide-note {color:#b1ccc9}
+#app .chat-heading {color:#f4d69f}
+#app #chat-input {background:#041622;box-shadow:inset 0 0 0 1px #49617185;color:#f2f6f8}
+#app #chat-input::placeholder {color:#8ca9bb}
+#app #chat-input:focus {outline:1px solid #ddb368}
+#app #chat-form button {border:0}
+#app #chat-history {scrollbar-color:#517281 transparent;scrollbar-width:thin}
+#app .chat-heading #chat-toggle {border-radius:4px;background:#b0d3ec0d;color:#fad894}
+#app .table-tools .btn:focus-visible,#app .btn:focus-visible,#chat-phrases button:focus-visible {outline:2px solid #ffe193;outline-offset:1px}
+@media(min-width:961px) and (min-height:501px) {
+  #app #player-dock #my-hand,#app #player-dock #action-bar,#app .dock-idle {
+    height:184px;top:3px;background:var(--panel-glaze);box-shadow:var(--panel-edge);
+  }
+  #app #player-dock #my-hand {background:radial-gradient(ellipse at 50% 55%,#205064,#0b2130 89%);align-items:center}
+  #app .table-chat {bottom:19px}
+  #app #player-dock #action-bar {padding:12px 16px;box-shadow:var(--panel-edge),0 0 14px #c78c2621,inset 0 0 0 1px #ae8f56}
+  #app .action-buttons {margin-top:5px}
+  #app .quick-bets {margin:9px 0}
+  #app .raise-group {grid-template-columns:minmax(105px,max-content) minmax(48px,1fr) 106px;grid-template-rows:32px}
+  #app .raise-group label {font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap;color:#f9e1b6}
+  #app .dock-idle {background:radial-gradient(ellipse at top,#1f4051aa,transparent 75%),var(--panel-glaze)}
+  #app #player-dock:has(#my-hand.hidden):has(#spec-banner.hidden)::after {
+    content:"等待发牌";position:absolute;right:0;top:3px;box-sizing:border-box;width:var(--dock-side);height:184px;
+    display:flex;align-items:flex-end;justify-content:center;padding:20px;
+    color:var(--club-soft);background:url('/salon/back.svg') 38% 40%/56px 81px no-repeat,url('/salon/back.svg') 62% 40%/56px 81px no-repeat,var(--panel-glaze);
+    border-radius:12px;box-shadow:var(--panel-edge);font-size:14px;
+  }
+  #app .table-tools .btn {font-size:14px}
+  #app .header-actions .btn {box-shadow:inset 0 0 0 1px #b1d6e024;gap:7px}
+  #app .header-actions .btn:hover {background:#1b3d50;color:#ffedca}
+}
+@media(min-width:1201px) and (min-height:701px) {
+  #app .table-outer:not(.dense-table,.roomy-table) .draw-guide {width:203px;padding:7px 10px}
+  #app .table-outer:not(.dense-table,.roomy-table) .draw-guide-heading strong {font-size:13px}
+  #app .table-outer:not(.dense-table,.roomy-table) .draw-guide-heading>span,
+  #app .table-outer:not(.dense-table,.roomy-table) .draw-guide-note {font-size:10px;line-height:13px}
+  #app .table-outer:not(.dense-table,.roomy-table) .draw-option {grid-template-columns:78px minmax(0,1fr);gap:6px}
+  #app .table-outer:not(.dense-table,.roomy-table) .draw-option b {font-size:12px}
+  #app .table-outer:not(.dense-table,.roomy-table) .draw-option small {font-size:10px}
+  #app .table-outer:not(.dense-table,.roomy-table) .draw-option em {font-size:11px}
+}
+@media(min-width:961px) and (max-width:1200px){
+  #app #action-bar :is(.quick-bets,.raise-group) [data-key]::after {display:none}
+  #app .raise-group {grid-template-columns:minmax(94px,max-content) minmax(48px,1fr) 78px}
+  #app .raise-group label {font-size:11px}
+  #app .quick-bets .btn {font-size:12px}
+}
+@media(max-width:960px) {
+  #app #player-dock {background:var(--panel-glaze);box-shadow:var(--panel-edge);border-color:#c4a05b66}
+  #app #player-dock #my-hand {background:transparent}
+  #app .hand-status {width:auto;max-width:36%;color:#bad5dc;overflow-wrap:anywhere}
+  #app #player-dock #dock-idle:not(.hidden) {
+    position:absolute;display:flex;flex-direction:column;left:0;right:0;bottom:0;top:56px;
+    justify-content:center;gap:5px;text-align:center;line-height:1.4;font-size:12px;
+  }
+  #app #dock-idle-title {font-size:18px}
+  #app #player-dock:has(#my-hand.hidden):has(#spec-banner.hidden) #dock-idle:not(.hidden) {top:0}
+  #app #dock-idle::before {width:32px;height:32px}
+  #app .brand {font-size:16px}
+  #app .table-tools .btn {text-decoration:none}
+  #app #player-dock #action-bar::before {top:0}
+}
+@media(max-width:960px) and (min-height:571px) and (min-width:360px) {
+  #app:not(.compact-game) .brand>div {display:block}
+}
+@media(prefers-reduced-motion:reduce) {
+  #app #player-dock #action-bar::before,#app .seat.active .seat-info::after {transition:none}
+}
+
+
+/* Show real pip counts at reading size. Compact cards use one large central mark. */
+.pcard .number-pips {display:none}
+#app .pcard .card-art {grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+#app .pcard .card-suit {max-height:100%;max-width:100%}
+#app .seat-cards .pcard.small .card-art {bottom:6%}
+#app .seat-cards .pcard.small .card-suit {width:74%;height:74%}
+@media(min-width:961px) and (min-height:501px) {
+  #app :is(.my-cards,.table-outer:not(.dense-table) .board) .pcard .card-art {
+    top:calc(var(--card-index) + var(--card-edge));bottom:calc(var(--card-index) + var(--card-edge));
+  }
+  #app :is(.my-cards,.table-outer:not(.dense-table) .board) .number-pips {
+    display:block;width:100%;height:100%;fill:currentColor;
+  }
+  #app :is(.my-cards,.table-outer:not(.dense-table) .board) .card-suit:has(+.number-pips) {display:none}
+  #app :is(.my-cards,.table-outer:not(.dense-table) .board) .card-suit {width:82%;height:82%}
+  #app .seat-cards .pcard.small .card-art {top:calc(var(--card-index) + var(--card-edge))}
+  #app .header-actions .btn::before {
+    content:"";background:#dabb83;width:18px;height:18px;flex:none;mask:var(--icon) center/contain no-repeat;
+  }
+  #h-info {--icon:url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg' stroke='black' fill='none' stroke-linecap='round' stroke-width='1.8'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M14 4V20M6 9H10M6 13H8'/%3E%3C/svg%3E")}
+  #h-sound {--icon:url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg' stroke='black' fill='none' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'%3E%3Cpath d='M3 9V15H7L12 19V5L7 9ZM16 9Q19 12 16 15M19 6Q24 12 19 18'/%3E%3C/svg%3E")}
+  #h-sound[aria-pressed="true"] {--icon:url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3 9V15H7L12 19V5L7 9ZM16 9l6 6M22 9l-6 6'/%3E%3C/svg%3E")}
+  #h-history {--icon:url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 20v-7M12 20V4M19 20V9'/%3E%3C/svg%3E")}
+  #h-mode {--icon:url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='6' rx='9' ry='3.4'/%3E%3Cpath d='M3 6V18C3 22 21 22 21 18V6M3 12C3 16 21 16 21 12'/%3E%3C/svg%3E")}
+  #h-leave {--icon:url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3 10L12 3L21 10V21H15V14H9V21H3Z'/%3E%3C/svg%3E")}
+  #app #tournament-strip {left:0;right:auto;width:auto;max-width:34%;padding:0;background:transparent;color:#f9d799}
+  #app #tournament-strip>div {gap:8px}
+  #app #tournament-strip:not(.hidden)+#game-scroll h2 {visibility:hidden}
+  #app:has(#h-mode[aria-label="名次"]) #tournament-ranking {display:none}
+  #app #tournament-clock {font-size:12px;color:#9be8d6}
+  #app #player-dock:not(.has-rebuy) :is(#next-bar,#prepare-bar,#tournament-finish) {
+    top:3px;height:184px;justify-content:center;gap:clamp(14px,3vw,42px);
+    background:radial-gradient(ellipse at top,#21475a99,transparent 80%),var(--panel-glaze);
+  }
+  #app #player-dock .next-bar strong {font-size:19px;line-height:1.5;color:#ffe7b2}
+  #app #player-dock .next-bar span {font-size:13px;line-height:1.7}
+  #app #player-dock .next-bar .btn {min-height:48px;min-width:clamp(105px,12vw,182px);padding:8px 14px;font-size:17px}
+  #app .table-chat.collapsed {height:76px}
+}
+@media(min-width:961px) and (max-width:1200px) {
+  #app .action-buttons .btn {padding-inline:3px}
+  #app #action-bar #a-call::after {display:none}
+  #app #player-dock .next-bar .btn {font-size:15px}
+  #app .seat-chat {font-size:12px}
+}
+#app #next-waiting,#app #dock-idle-text {text-wrap:balance}
+#app.compact-game #dock-idle-title {font-size:15px;gap:6px;white-space:nowrap}
+#app.compact-game #dock-idle-title::before,#app.compact-game #dock-idle-title::after {width:21px}
+#app.compact-game #dock-idle-text {font-size:11px;padding:0 12px}
+#app.compact-game #player-dock #dock-idle:not(.hidden) {top:70px}
+#app #action-bar #a-fold.armed::after {display:none}
+#app #action-bar #a-fold.armed {font-size:13px;white-space:pre-line;line-height:15px;padding:0}
+#app #action-bar #a-fold.armed:enabled {background:#7c291f;color:#fff8ea}
+@media(max-width:960px) {
+  #app #player-dock #action-bar #a-fold.armed {font-size:10px;line-height:12px;white-space:pre-line}
+}
+#app .seat-chat {
+  background:linear-gradient(#fff6d7,#f9e5b6);color:#1e2932;
+  box-shadow:0 3px 10px #0006,inset 0 0 0 1px #fcc781;border-radius:11px 11px 11px 3px;text-align:center;
+}
+#app .seat-chat.below {border-radius:3px 11px 11px 11px}
+#app .seat-chat span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#app .seat-chat.inside span {display:block;text-overflow:ellipsis}
+#app .seat-chat.inside {display:block;top:15px;bottom:auto;left:50%;max-width:96%;white-space:nowrap;text-overflow:ellipsis;padding:3px 6px;font-size:11px}
+@media(min-width:961px) and (min-height:501px){
+  #app .seat-chat.inside {left:calc(var(--seat-panel-width) * .5);max-width:calc(var(--seat-panel-width) - 12px);padding:4px 8px;font-size:13px}
+}
+@media(max-width:960px) {
+  #app .seat-chat {padding:5px 8px;font-size:12px;min-width:0;max-width:100%}
+  #app #player-dock:not(.has-rebuy) .next-bar .btn {min-height:39px;padding-inline:14px}
+  #app #player-dock:not(.has-rebuy) .next-bar {margin-inline:5px;padding:8px}
+  #app:not(.compact-game) #player-dock:not(.has-rebuy) .next-bar {top:61px;bottom:5px;justify-content:center;gap:8px}
+  #app:not(.compact-game) #player-dock:not(.has-rebuy) .next-bar strong {color:#ffe1a9;font-size:14px}
+  #app:not(.compact-game) #player-dock:has(#my-hand.hidden):has(#spec-banner.hidden):not(.has-rebuy) .next-bar {top:5px}
+}
+#app #player-dock #spec-banner {
+  display:grid;place-items:center;color:#f7db9f;background:var(--panel-glaze);box-shadow:var(--panel-edge);
+  text-align:center;height:48px;margin:4px;line-height:1.5;font-size:13px;border:0;border-radius:10px;
+}
+@media(min-width:961px) and (min-height:501px) {
+  #app #player-dock #spec-banner {
+    top:3px;left:auto;width:var(--dock-side);height:184px;padding:90px 12px 24px;
+    background:url('/salon/crest.svg') center 28%/58px auto no-repeat,var(--panel-glaze);margin:0;font-size:15px;
+  }
+}
+

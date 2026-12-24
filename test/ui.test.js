@@ -87,9 +87,11 @@ test('cash seat is an accessible loan entry and tournament finish requires expli
 });
 
 test('large turn clock counts server deadline, marks final ten seconds and clears on settlement', () => {
-  const b = browser(); seated(b); const s = state({ actionEndsAt: 160000 }); b.receive(s);
+  const b = browser(); seated(b); const s = state({ actionEndsAt: 160000, actionTimeoutMs: 60000 }); b.receive(s);
+  assert.equal(Number(b.get('game-page').style.getPropertyValue('--turn-left')), 1);
   assert.match(b.get('action-countdown').innerHTML, /<b>60<\/b>.*超时弃牌/);
   b.advance(51000);
+  assert.equal(Number(b.get('game-page').style.getPropertyValue('--turn-left')), .15);
   assert.match(b.get('action-countdown').innerHTML, /<b>9<\/b>/);
   assert.equal(b.get('action-countdown').classList.contains('urgent'), true);
   assert.equal(vm.runInContext('seatNodes.get(0).turnClock.classList.contains("urgent")', b.ctx), true);
@@ -175,6 +177,18 @@ test('all-in has a prominent seat label and highlight until the next hand withou
   s.phase = 'preflop'; s.handNo++; s.players[1].allin = false; b.receive(s);
   assert.equal(vm.runInContext('seatNodes.get(1).el.classList.contains("all-in")', b.ctx), false);
   assert.doesNotMatch(vm.runInContext('seatNodes.get(1).info.innerHTML', b.ctx), /ALL IN/);
+});
+
+test('full sized number cards print one pip per point and compact cards retain the single suit', () => {
+  const b = browser();
+  for (let n = 2; n <= 10; n++) {
+    for (const suit of ['♣','♦','♥','♠']) {
+      const html = vm.runInContext(`renderCard("${n}${suit}")`, b.ctx);
+      const field = html.match(/<svg class="number-pips".*?<\/svg>/)[0];
+      assert.equal((field.match(/<path /g) || []).length, n);
+      assert.doesNotMatch(vm.runInContext(`renderCard("${n}${suit}", true)`, b.ctx), /number-pips/);
+    }
+  }
 });
 
 test('all twelve court cards load their own portrait and numeric cards keep a clear SVG suit', () => {
@@ -802,7 +816,7 @@ function shortGameViewport(b) {
 test('settlement and repeated updates keep the fixed table at zero scroll',()=>{
  const b=browser({width:320});seated(b);b.receive(state());shortGameViewport(b);b.receive(resultState());assert.equal(b.get('game-scroll').scrollTop,0);
  b.get('game-scroll').scrollTop=20;b.receive(resultState());assert.equal(b.get('game-scroll').scrollTop,0);
- assert.match(b.get('table-details').textContent,/赢家/);b.receive(state({handNo:2}));assert.equal(b.get('game-scroll').scrollTop,0);assert.equal(b.get('table-details').textContent,'下注与结算明细');
+ assert.equal(b.get('table-details').textContent,'赢家与结算明细');b.receive(state({handNo:2}));assert.equal(b.get('game-scroll').scrollTop,0);assert.equal(b.get('table-details').textContent,'下注与结算明细');
 });
 test('rejoining settlement leaves both desktop and mobile table unscrolled',()=>{
  for(const width of [320,1440]){const b=browser({width,token:'resume'});b.open();b.receive({type:'joined',token:'resume',name:'宝哥',seat:0});shortGameViewport(b);b.receive(resultState());assert.equal(b.get('game-scroll').scrollTop,0);}
@@ -950,4 +964,16 @@ test('keyboard shortcuts act only on own turn and never while typing or in dialo
  const sent=b.sockets[0].sent.length;key('c');assert.equal(b.sockets[0].sent.length,sent);
  b.receive(state());b.get('hist-overlay').classList.remove('hidden');key('c');assert.equal(b.sockets[0].sent.length,sent);
  b.get('hist-overlay').classList.add('hidden');key('c');assert.equal(b.sockets[0].sent.at(-1).action,'call');
+});
+
+
+test('private board guide occupies the next undealt slot, lists all types and clears on fold/river/spectating',()=>{
+ const b=browser({width:1440});seated(b);const s=state({phase:'flop',board:['10♠','J♠','2♥']});
+ s.players[0].cards=['8♠','9♠'];s.players[0].myDrawDetails=[{name:'同花顺',count:2,needed:'7♠ / Q♠',outs:['7♠','Q♠']},{name:'同花',count:9,needed:'任意♠',outs:['7♠','Q♠','A♠']},{name:'顺子',count:8,needed:'7 / Q',outs:['7♥','Q♥']}];b.receive(s);
+ let slots=vm.runInContext('boardSlots',b.ctx);assert.equal(slots[3].classList.contains('has-draw-guide'),true);
+ for(const name of ['同花顺','同花','顺子','仅你可见'])assert.ok(slots[3].innerHTML.includes(name));
+ s.phase='turn';s.board.push('3♦');b.receive(s);assert.equal(slots[3].classList.contains('has-draw-guide'),false);assert.equal(slots[4].classList.contains('has-draw-guide'),true);
+ s.players[0].folded=true;b.receive(s);assert.ok(slots.every(slot=>!slot.classList.contains('has-draw-guide')));
+ s.players[0].folded=false;s.phase='river';s.board.push('4♣');b.receive(s);assert.ok(slots.every(slot=>!slot.classList.contains('has-draw-guide')));
+ s.phase='flop';s.board=s.board.slice(0,3);vm.runInContext('spectating=true',b.ctx);b.receive(s);assert.ok(slots.every(slot=>!slot.classList.contains('has-draw-guide')));
 });

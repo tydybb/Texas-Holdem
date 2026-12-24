@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 56">
+  <defs>
+    <linearGradient id="crown" x2=".22" y2="1">
+      <stop stop-color="#fffad2"/><stop offset=".5" stop-color="#ffdf6e"/>
+      <stop offset=".85" stop-color="#cf7718"/><stop offset="1" stop-color="#ffd059"/>
+    </linearGradient>
+    <linearGradient id="foot">
+      <stop stop-color="#c4761e"/><stop offset=".25" stop-color="#ffea90"/>
+      <stop offset=".75" stop-color="#ffcb4c"/><stop offset="1" stop-color="#e48924"/>
+    </linearGradient>
+  </defs>
+  <path d="M6 14L26 27L40 6L54 27L74 14L65 46H15Z" stroke-linejoin="round" fill="url(#crown)" stroke="#ffe99a" stroke-width="2"/>
+  <path d="M17 42L11 22L27 36L40 14L54 36L68 22L63 42Z" fill="#ad5316" opacity=".48"/>
+  <path d="M40 21L47 31L40 41L33 31Z" stroke="#fff5a8" stroke-width="2" fill="#b82230"/>
+  <g fill="#fff4a7" stroke="#f4ae3b" stroke-width="2">
+    <circle cx="6" cy="13" r="5"/><circle cx="40" cy="6" r="5"/><circle cx="74" cy="13" r="5"/>
+  </g>
+  <rect x="14" y="45" width="52" height="8" rx="3" fill="url(#foot)" stroke="#ffecaa" stroke-width="2"/>
+</svg>

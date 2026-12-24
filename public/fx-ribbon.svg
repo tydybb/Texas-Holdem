@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 168" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="rail">
+      <stop stop-color="#775625"/><stop offset=".12" stop-color="#f4c573"/><stop offset=".3" stop-color="#ffefba"/>
+      <stop offset=".43" stop-color="#a56a25"/><stop offset=".56" stop-color="#ffe595"/>
+      <stop offset=".84" stop-color="#a66c32"/><stop offset=".94" stop-color="#fff0bc"/><stop offset="1" stop-color="#805227"/>
+    </linearGradient>
+    <linearGradient id="silk" x2="0" y2="1">
+      <stop stop-color="#18635c"/><stop offset=".14" stop-color="#114643"/><stop offset=".46" stop-color="#092c34"/>
+      <stop offset=".87" stop-color="#061a2b"/><stop offset="1" stop-color="#12343a"/>
+    </linearGradient>
+    <linearGradient id="fold">
+      <stop stop-color="#d09535"/><stop offset=".45" stop-color="#54391a"/><stop offset=".8" stop-color="#f8c164"/><stop offset="1" stop-color="#996129"/>
+    </linearGradient>
+    <g id="fin" stroke-linejoin="round">
+      <path d="M75 136H1L18 85L1 31H73L86 159Z" fill="url(#silk)" stroke="url(#rail)" stroke-width="2"/>
+      <path d="M6 38H66M7 130H56" fill="none" stroke="url(#rail)" stroke-width="2"/>
+      <path d="M16 58L28 80L21 106L45 83Z" fill="url(#rail)"/>
+      <path d="M32 103L35 137L81 160L73 73Z" fill="url(#fold)" stroke="#b6954e"/>
+    </g>
+    <g id="inlay">
+      <path d="M115 22H81Q76 38 60 38L52 65M115 146H81Q76 130 60 130L52 103M65 84H102" fill="none" stroke="url(#rail)" stroke-width="2"/>
+      <path d="M54 69L65 84L54 99L43 84ZM76 79L82 84L76 89L70 84Z" fill="url(#rail)"/>
+      <path d="M53 74L59 84L53 94L48 84Z" fill="#102f37"/>
+    </g>
+  </defs>
+  <use href="#fin"/><use href="#fin" transform="translate(760 0) scale(-1 1)"/>
+  <path d="M61 11H699L732 84L699 157H61L28 84Z" fill="url(#silk)" stroke="url(#rail)" stroke-width="4"/>
+  <path d="M65 18H695L725 84L695 150H65L35 84Z" fill="none" stroke="url(#rail)" stroke-width="1.4"/>
+  <path d="M74 5H342L356 10H74ZM407 10L420 5H686V10Z" fill="url(#rail)"/>
+  <path d="M336 11L365 8L380 1L395 8L424 11L395 14L380 21L365 14ZM336 157L365 154L380 147L395 154L424 157L395 160L380 167L365 160Z" fill="url(#rail)"/>
+  <path d="M368 11L380 6L392 11L380 16ZM368 157L380 152L392 157L380 162Z" fill="#153440"/>
+  <use href="#inlay"/><use href="#inlay" transform="translate(760 0) scale(-1 1)"/>
+</svg>

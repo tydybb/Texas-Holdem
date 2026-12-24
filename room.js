@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const { cardStr, bestHand, scoreNum, buildPots, nextCardHints } = require('./engine');
+const { cardStr, bestHand, scoreNum, buildPots, nextCardDraws } = require('./engine');
 const { createScoreStore, dayKey } = require('./scores');
 const { BLIND_INTERVAL_MS, SMALL_BLINDS, blindAt, createTournament, settleTournament, closeTournament } = require('./tournament');
 const APP_VERSION = require(path.join(__dirname, 'package.json')).version;
@@ -542,7 +542,7 @@ const drawCache = new WeakMap();
 function drawsFor(p) {
   if (!p.hole || p.folded || !['flop','turn'].includes(phase)) return [];
   const cards=[...p.hole,...board], key=cards.join(',');
-  if(drawCache.get(p)?.key!==key) drawCache.set(p,{key,hints:nextCardHints(cards)});
+  if(drawCache.get(p)?.key!==key) drawCache.set(p,{key,hints:nextCardDraws(p.hole,board)});
   return drawCache.get(p).hints;
 }
 function bestFor(p) {
@@ -575,7 +575,7 @@ function publicStateFor(viewer) {
       ready: p.ready === true, preparationRequired: requiresPreparation() && phase === 'waiting' && preparationPlayers().includes(p), nextConfirmed: p.nextConfirmed === true,
       nextRequired: phase === 'settlement' && players.get(p.token) === p && !p.departed && isContender(p),
       tournamentRank: tournament?.players.find(r => r.name === p.name)?.rank ?? null,
-      cardCount: p.hole ? 2 : 0, cards, isYou: viewer === p, myBest: viewer === p ? bestFor(p) : null, myDraws: viewer === p ? drawsFor(p) : [],
+      cardCount: p.hole ? 2 : 0, cards, isYou: viewer === p, myBest: viewer === p ? bestFor(p) : null, myDraws: viewer === p ? drawsFor(p).map(draw=>draw.name) : [], myDrawDetails: viewer === p ? drawsFor(p) : [],
       shownCardIndices: shown, canShowCards: viewer === p && canRevealOwnCards(p),
       canRebuy: !cash && kind !== 'tournament' && !tournament && !p.departed && p.chips === 0 && !p.inHand && !persistenceError,
       canRaise: p.inHand && canRaise(p), daily: { net: daily?.net || 0, rebuyCount: daily?.rebuyCount || 0, rebuyTotal: daily?.rebuyTotal || 0, hands: daily?.hands || 0 },
@@ -585,7 +585,7 @@ function publicStateFor(viewer) {
     type: 'state', room: kind === 'legacy' ? null : kind, mode: kind === 'cash' ? 'cash' : tournament || kind === 'tournament' ? 'tournament' : 'normal', cash: cash ? { id: cash.state()?.id, total: 50000 * ALLOWED_NAMES.length, requests: cash.state()?.requests.slice(-50) || [], balances: cash.state()?.balances || {} } : null, tournament: tournamentState(), modeVote, phase, handNo, board: board.map(cardStr), pot, currentBet, minRaise, lastRaise, actions: handActions,
     sb: SB, bb: BB, toAct: actorSeat, players: ps, startChips: START_CHIPS,
     log: logLines.slice(-30), voluntaryReveals: phase === 'settlement' ? handParticipants.filter(p => voluntaryReveals.has(p.name)).map(p => ({name:p.name, cards:p.hole.map((card,index) => voluntaryReveals.get(p.name).includes(index) ? cardStr(card) : null)})) : [], revealed: revealedHands, winnerDetails, serverTime: Date.now(),
-    startAt, nextHandAt, actionEndsAt, dealing, scoreDate, persistenceError,
+    startAt, nextHandAt, actionEndsAt, actionTimeoutMs: ACTION_TIMEOUT_MS, dealing, scoreDate, persistenceError,
     chat: chatMessages,
     spectators: [...spectators.values()].map(p => ({ name: p.name, connected: p.connected })),
   };
@@ -703,7 +703,7 @@ const handleHttp = (req, res) => {
   if (!file.startsWith(publicRoot + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     res.writeHead(404); res.end('Not Found'); return;
   }
-  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.wav': 'audio/wav', '.ogg': 'audio/ogg' };
+  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.wav': 'audio/wav', '.ogg': 'audio/ogg' };
   res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
   if (file === path.join(publicRoot, 'index.html')) {
     res.end(fs.readFileSync(file, 'utf8').replaceAll('{{APP_VERSION}}', APP_VERSION)); return;
